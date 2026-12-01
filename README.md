@@ -405,6 +405,47 @@ edge, paint the land on both sides and join them first: `PS1Backdrop.stitch([lef
 **PS1Audit.missing_collision(root, area)** lists spots where a wall is visible but has no
 collider — run it headless on every level after big edits.
 
+## Interiors: halls, libraries, throne rooms (1.15)
+
+`PS1Gothic` builds furniture and vertical interiors with the same box-projected, vertex-lit
+geometry as the architecture. Furniture faces -Z at `rot_y` 0 (a chair's back and a bookcase's
+wall side are on +Z).
+
+```gdscript
+var g := PS1Gothic.new()
+g.surface("wood")
+g.table(Vector3(0, 0, -20), 26.0)                      # long banquet table, the top collides
+g.chair(Vector3(1.2, 0, -20), PI / 2)                  # facing the table
+g.throne(Vector3(0, 1, -40), PI, 1.3)                  # on a two-step plinth
+g.bookcase(Vector3(-8.7, 0, -30), 3.2, 6.0, 0.5, -PI / 2)   # rows of books on surface "books"
+var start := PS1Gothic.spiral_start_for(27, Vector3.LEFT)  # step 27 points west
+g.spiral_stair(Vector3(0, 0, -60), 14.0, 3.0, 0.6, 0.25, 16, start, 1.0, PackedInt32Array([0, 1, 26, 27, 28]))
+g.gallery(Vector3(-7, 7, -60), 22.0, 3.5, 0.0, false, 1.0, 0.4, [Vector2(-1.4, 1.4)])  # railing gap for a bridge
+var candles := g.chandelier(Vector3(0, 7, -30))         # returns the candle tips
+add_child(g.build({wood = wood_mat, books = PS1.material(PS1Textures.book_spines()), iron = iron_mat}))
+```
+
+Also `candelabrum()` and `portrait()` (a frame; put the painting in front as a QuadMesh), and the
+textures `PS1Textures.book_spines(seed, faded)` and `PS1Textures.ash()`.
+
+**PS1Crumble**: things turning to dust. Every PS1 material has a `ps1_crumble` instance uniform;
+`PS1Crumble.crumble(node, seconds)` sweeps it down so the meshes dissolve from the top in dither
+steps, ash puffs off the edge, collisions switch off and a small heap of ash stays.
+`PS1Crumble.reform_node(node, seconds)` runs it backwards (a body building up from the floor: a
+teleport's arrival, a floor tile coming back).
+
+**PS1Lift**: a platform that carries whoever stands on it (AnimatableBody3D). Drive it with a
+PS1Events variable (an event's *Set Variable* sends it to that stop; a reload puts it there) or
+with `go(i)` / `toggle()`.
+
+```gdscript
+var lift := PS1Lift.new()
+lift.stops = PackedVector3Array([Vector3(0, 14, 0), Vector3.ZERO])   # starts at the top
+lift.variable = "archive_lift"
+lift.build_platform(Vector3(3, 0.3, 3), wood_mat)
+add_child(lift)
+```
+
 ## Navigation, inventory and combat effects
 
 **Navigation for code-built levels.** Levels made with PS1Gothic / the level painter don't ship a

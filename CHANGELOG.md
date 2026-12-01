@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.15.0
+- **Interiors** in PS1Gothic: `table()`, `chair()`, `throne()`, `bookcase()` (books on surface
+  "books"), `gallery()` (walkway with railing; `gaps` leave openings where bridges join),
+  `spiral_stair()` (optional outer railing with gaps, `spiral_start_for()` aims a step),
+  `chandelier()` / `candelabrum()` (return candle tips), `portrait()`.
+- PS1Textures `book_spines(seed, faded)` and `ash()`.
+- **PS1Crumble** (new): `crumble(node)` dissolves meshes from the top in dither steps with ash
+  puffs, no collision and an ash heap; `reform_node(node)` builds them back up. New instance
+  uniform `ps1_crumble` in every PS1 material.
+- **PS1Lift** (new): a platform that carries bodies, driven by a PS1Events variable or
+  `go()`/`toggle()`, saved stop restored on load.
+
 ## 1.14.1
 - **Fix PS1Audio.music going silent** after quick switches: A -> B -> C within a fade reused A's
   player while its fade-out (ending in stop()) still ran, so the new track was faded out and
