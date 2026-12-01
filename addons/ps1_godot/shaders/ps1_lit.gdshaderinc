@@ -30,6 +30,9 @@ instance uniform vec4 ps1_flash = vec4(0.0);
 // Set by PS1LOD / PS1.draw_distance(). In and out use complementary dither patterns,
 // so two LOD levels cross-fade without holes or overlap.
 instance uniform vec4 ps1_fade = vec4(0.0);
+// Crumble (PS1Crumble): x = world height above which the mesh is gone, y = dithered band width
+// below it (0 = off). Sweeping x downward dissolves a body from the top, PS1-dither style.
+instance uniform vec2 ps1_crumble = vec2(0.0);
 
 // (uv * w, w): dividing in fragment() undoes perspective correction -> affine mapping.
 varying vec3 affine_uv;
@@ -80,6 +83,12 @@ void fragment() {
 			discard;
 		}
 		if (ps1_fade.w > 0.0 && 1.0 - smoothstep(ps1_fade.z, ps1_fade.w, d) < b) {
+			discard;
+		}
+	}
+	if (ps1_crumble.y > 0.0) {
+		float wy = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y;
+		if ((wy - ps1_crumble.x) / ps1_crumble.y > -b) {
 			discard;
 		}
 	}

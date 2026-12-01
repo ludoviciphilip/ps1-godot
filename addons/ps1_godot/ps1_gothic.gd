@@ -804,6 +804,14 @@ func grave_sword(base: Vector3, rot_y := 0.0, lean := 0.0, length := 1.1) -> PS1
 ## `props_collide = false` turns it off for every prop (tombstones, crosses, grave swords).
 var props_collide := true
 
+func _solid_rot(center: Vector3, size: Vector3, rot_y: float) -> void:
+	var bs := BoxShape3D.new(); bs.size = size
+	_shapes.append([xform * Transform3D(Basis(Vector3.UP, rot_y), center), bs])
+
+## Start angle that makes step `index` of a spiral_stair point toward `dir` (XZ).
+static func spiral_start_for(index: int, dir: Vector3, per_turn := 16) -> float:
+	return atan2(-dir.x, -dir.z) - TAU * index / per_turn
+
 func _solid(center: Vector3, size: Vector3) -> void:
 	if not props_collide:
 		return
@@ -887,3 +895,174 @@ func build(materials: Dictionary, collide := true) -> Node3D:
 		cs.transform = s[0]
 		body.add_child(cs)
 	return body
+
+# ---------------------------------------------------------------- interiors
+# Halls, libraries and throne rooms. Furniture faces -Z at rot_y 0 (a chair's back is on +Z,
+# a bookcase's books face -Z). Surfaces: the current one for the frame; bookcase() also uses
+# "books" (give it PS1Textures.book_spines()), chandelier() and candelabrum() use "iron".
+
+func _rp(base: Vector3, rot_y: float, p: Vector3) -> Vector3:
+	return base + Basis(Vector3.UP, rot_y) * p
+
+## Long table: top at `height`, four legs. The top collides as one box.
+func table(base: Vector3, length := 6.0, width := 1.2, height := 0.8, rot_y := 0.0) -> PS1Gothic:
+	box(_rp(base, rot_y, Vector3(0, height - 0.06, 0)), Vector3(width, 0.12, length), rot_y, true)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			box(_rp(base, rot_y, Vector3(sx * (width * 0.5 - 0.12), (height - 0.12) * 0.5, sz * (length * 0.5 - 0.2))), Vector3(0.14, height - 0.12, 0.14), rot_y, false, false)
+	_solid(base + Vector3(0, height * 0.5, 0), Vector3(width, height, length) if is_zero_approx(fmod(rot_y, PI)) else Vector3(length, height, width))
+	return self
+
+## Chair: seat at 0.48 m, a back `back` meters tall on its +Z side (sitter faces -Z).
+func chair(base: Vector3, rot_y := 0.0, back := 0.7) -> PS1Gothic:
+	box(_rp(base, rot_y, Vector3(0, 0.45, 0)), Vector3(0.5, 0.07, 0.5), rot_y, true, false)
+	box(_rp(base, rot_y, Vector3(0, 0.48 + back * 0.5, 0.22)), Vector3(0.5, back, 0.07), rot_y, false, false)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			box(_rp(base, rot_y, Vector3(sx * 0.2, 0.21, sz * 0.2)), Vector3(0.06, 0.42, 0.06), rot_y, false, false)
+	return self
+
+## Throne on a two-step plinth: tall pointed back, broad armrests. The sitter faces -Z.
+func throne(base: Vector3, rot_y := 0.0, scale_ := 1.0) -> PS1Gothic:
+	var k := scale_
+	box(_rp(base, rot_y, Vector3(0, 0.15 * k, 0.2 * k)), Vector3(3.2 * k, 0.3 * k, 2.6 * k), rot_y)
+	box(_rp(base, rot_y, Vector3(0, 0.45 * k, 0.45 * k)), Vector3(2.4 * k, 0.3 * k, 1.8 * k), rot_y)
+	var top := base + Vector3.UP * 0.6 * k
+	box(_rp(top, rot_y, Vector3(0, 0.25 * k, 0.4 * k)), Vector3(1.2 * k, 0.5 * k, 1.0 * k), rot_y)          # seat block
+	box(_rp(top, rot_y, Vector3(0, 1.6 * k, 0.85 * k)), Vector3(1.3 * k, 3.2 * k, 0.25 * k), rot_y)          # back
+	for sx: float in [-1.0, 1.0]:
+		box(_rp(top, rot_y, Vector3(sx * 0.7 * k, 0.55 * k, 0.4 * k)), Vector3(0.22 * k, 0.5 * k, 1.0 * k), rot_y, false, false)
+		box(_rp(top, rot_y, Vector3(sx * 0.62 * k, 3.4 * k, 0.85 * k)), Vector3(0.12 * k, 0.6 * k, 0.12 * k), rot_y, false, false)
+	# pointed crest over the back
+	var c := _rp(top, rot_y, Vector3(0, 3.2 * k, 0.85 * k))
+	var r := Basis(Vector3.UP, rot_y)
+	var w := r * Vector3(0.65 * k, 0, 0); var d := r * Vector3(0, 0, 0.12 * k); var up := Vector3(0, 1.3 * k, 0)
+	tri_away(c, c - w - d, c + w - d, c + up - d * 0.5)
+	tri_away(c + d * 2.0, c - w + d, c + w + d, c + up + d * 0.5)
+	return self
+
+## Bookcase against a wall: frame in the current surface, rows of books ("books" surface) facing
+## -Z. Returns to the previous surface. One collision box.
+func bookcase(base: Vector3, width := 2.0, height := 3.0, depth := 0.45, rot_y := 0.0, shelf := 0.42) -> PS1Gothic:
+	var frame := _cur
+	var rows := int((height - 0.2) / shelf)
+	box(_rp(base, rot_y, Vector3(0, height * 0.5, depth * 0.5 - 0.03)), Vector3(width, height, 0.06), rot_y, false, false)   # back
+	for sx: float in [-1.0, 1.0]:
+		box(_rp(base, rot_y, Vector3(sx * (width * 0.5 - 0.04), height * 0.5, 0)), Vector3(0.08, height, depth), rot_y, false, false)
+	box(_rp(base, rot_y, Vector3(0, height - 0.04, 0)), Vector3(width + 0.1, 0.08, depth + 0.06), rot_y, false, false)
+	for i in rows + 1:
+		box(_rp(base, rot_y, Vector3(0, 0.06 + i * shelf, 0)), Vector3(width - 0.08, 0.05, depth), rot_y, false, false)
+	surface("books")
+	for i in rows:
+		var bh := shelf * 0.78
+		box(_rp(base, rot_y, Vector3(0, 0.085 + i * shelf + bh * 0.5, 0.03)), Vector3(width - 0.16, bh, depth - 0.12), rot_y, false, false)
+	surface(frame)
+	var bs := BoxShape3D.new(); bs.size = Vector3(width, height, depth)
+	_shapes.append([xform * Transform3D(Basis(Vector3.UP, rot_y), base + Vector3.UP * height * 0.5), bs])
+	return self
+
+## Gallery / balcony walkway: a floor slab `length` along the rot_y local Z, `width` wide, with a
+## railing on the open side (+X local, or both with both_sides). Floor top at base.y. `gaps` =
+## local Z ranges (Vector2(from, to), -length/2..length/2) left open in the railing, where a
+## bridge or a stair joins. Railing and floor collide.
+func gallery(base: Vector3, length: float, width := 2.5, rot_y := 0.0, both_sides := false, rail := 1.0, thick := 0.4, gaps: Array = []) -> PS1Gothic:
+	box(_rp(base, rot_y, Vector3(0, -thick * 0.5, 0)), Vector3(width, thick, length), rot_y, true)
+	var sides: Array = [1.0, -1.0] if both_sides else [1.0]
+	# railing spans between the gaps
+	var spans: Array = []
+	var t := -length * 0.5
+	var sorted_gaps := gaps.duplicate()
+	sorted_gaps.sort_custom(func(a, b): return a.x < b.x)
+	for gp: Vector2 in sorted_gaps:
+		if gp.x > t:
+			spans.append(Vector2(t, gp.x))
+		t = maxf(t, gp.y)
+	if t < length * 0.5:
+		spans.append(Vector2(t, length * 0.5))
+	for sx: float in sides:
+		var x := sx * (width * 0.5 - 0.08)
+		for sp: Vector2 in spans:
+			var l := sp.y - sp.x
+			if l < 0.1:
+				continue
+			var mid := (sp.x + sp.y) * 0.5
+			box(_rp(base, rot_y, Vector3(x, rail - 0.05, mid)), Vector3(0.16, 0.1, l), rot_y, true, false)
+			var n := maxi(int(l / 0.9), 1)
+			for i in n + 1:
+				box(_rp(base, rot_y, Vector3(x, (rail - 0.1) * 0.5, sp.x + l * i / n)), Vector3(0.08, rail - 0.1, 0.08), rot_y, false, false)
+			var bs := BoxShape3D.new(); bs.size = Vector3(0.2, rail + 0.6, l)
+			_shapes.append([xform * Transform3D(Basis(Vector3.UP, rot_y), _rp(base, rot_y, Vector3(x, (rail + 0.6) * 0.5, mid))), bs])
+	return self
+
+## Spiral staircase around a central column: steps climb counter-clockwise (seen from above) from
+## angle `start` (radians, 0 = -Z), each a box that collides (bodies climb them with PS1Step).
+## Returns the top landing point (outer half of the last step).
+## `rail` > 0 adds a railing on the outer edge, except on the step indices in `rail_gaps` (where
+## bridges leave). step_angle(i) tells where step i points, to aim bridges.
+func spiral_stair(center: Vector3, height: float, radius := 2.2, column_r := 0.4, rise := 0.25, per_turn := 16, start := 0.0, rail := 0.0, rail_gaps: PackedInt32Array = PackedInt32Array()) -> Vector3:
+	var steps := maxi(int(ceil(height / rise)), 1)
+	var r_mid := (radius + column_r) * 0.5
+	var step_w := TAU * r_mid / per_turn * 1.15
+	var last := center
+	for i in steps:
+		var ang := start + TAU * i / per_turn
+		var y := (i + 1) * height / steps
+		var dir := Vector3(-sin(ang), 0, -cos(ang))
+		var c := center + dir * r_mid + Vector3(0, y - 0.1, 0)
+		box(c, Vector3(step_w, 0.2, radius - column_r + 0.1), atan2(dir.x, dir.z), true)
+		if rail > 0.0 and not (i in rail_gaps):
+			var o := center + dir * (radius - 0.04) + Vector3(0, y, 0)
+			box(o + Vector3(0, rail * 0.5, 0), Vector3(step_w, rail, 0.08), atan2(dir.x, dir.z), true, false)
+			_solid_rot(o + Vector3(0, rail * 0.5 + 0.2, 0), Vector3(step_w, rail + 0.4, 0.12), atan2(dir.x, dir.z))
+		last = center + dir * r_mid + Vector3(0, y, 0)
+	prism(center, column_r, height + 0.3, 8, true, true)
+	return last
+
+## Hanging iron ring with `arms` candles; chain up `drop` meters to the ceiling. Returns the
+## candle tip positions (put flames/lights there). No collision.
+func chandelier(center: Vector3, radius := 1.2, arms := 8, drop := 2.0) -> PackedVector3Array:
+	var prev := _cur
+	surface("iron")
+	var out := PackedVector3Array()
+	var r0 := _ring(radius, arms * 2); var r1 := _ring(radius * 0.9, arms * 2)
+	for i in arms * 2:
+		var j := (i + 1) % (arms * 2)
+		quad(center + r1[j], center + r0[j], center + r0[i], center + r1[i], false)
+		quad(center + r0[j] + Vector3.UP * 0.08, center + r1[j] + Vector3.UP * 0.08, center + r1[i] + Vector3.UP * 0.08, center + r0[i] + Vector3.UP * 0.08, false)
+	for i in arms:
+		var p := center + Vector3(sin(TAU * i / arms), 0, cos(TAU * i / arms)) * radius
+		limb(center + Vector3.UP * 0.05, p, 0.025, 0.025, 4)
+		box(p + Vector3.UP * 0.13, Vector3(0.07, 0.22, 0.07), 0.0, false, false)
+		out.append(p + Vector3.UP * 0.3)
+		limb(p, center + Vector3.UP * (drop * 0.35), 0.012, 0.012, 3)
+	limb(center + Vector3.UP * (drop * 0.35), center + Vector3.UP * drop, 0.02, 0.02, 4)
+	surface(prev)
+	return out
+
+## Standing candelabrum (floor): returns its candle tips. One thin collision cylinder.
+func candelabrum(base: Vector3, height := 1.6, arms := 3) -> PackedVector3Array:
+	var prev := _cur
+	surface("iron")
+	prism(base, 0.22, 0.08, 6, true, false)
+	limb(base, base + Vector3.UP * height, 0.035, 0.03, 5)
+	var out := PackedVector3Array()
+	for i in arms:
+		var x := (i - (arms - 1) * 0.5) * 0.24
+		var tip := base + Vector3(x, height + (0.0 if x != 0.0 else 0.12), 0)
+		if x != 0.0:
+			limb(base + Vector3.UP * (height - 0.25), tip, 0.02, 0.02, 4)
+		box(tip + Vector3.UP * 0.08, Vector3(0.05, 0.16, 0.05), 0.0, false, false)
+		out.append(tip + Vector3.UP * 0.2)
+	surface(prev)
+	_solid(base + Vector3.UP * height * 0.5, Vector3(0.3, height, 0.3))
+	return out
+
+## Picture frame on a wall, facing -Z after rot_y (frame only: put the painting in front of it
+## as a QuadMesh of `size`, 0.03 m out, so its texture maps 0..1).
+func portrait(center: Vector3, size := Vector2(1.2, 1.6), rot_y := 0.0) -> PS1Gothic:
+	var t := 0.1
+	for e in [[Vector3(0, size.y * 0.5 + t * 0.5, 0), Vector3(size.x + 2 * t, t, 0.1)], [Vector3(0, -size.y * 0.5 - t * 0.5, 0), Vector3(size.x + 2 * t, t, 0.1)],
+			[Vector3(size.x * 0.5 + t * 0.5, 0, 0), Vector3(t, size.y, 0.1)], [Vector3(-size.x * 0.5 - t * 0.5, 0, 0), Vector3(t, size.y, 0.1)]]:
+		box(_rp(center, rot_y, e[0]), e[1], rot_y, false, false)
+	box(_rp(center, rot_y, Vector3(0, 0, 0.04)), Vector3(size.x, size.y, 0.02), rot_y, false, false)   # backing board
+	return self

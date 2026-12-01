@@ -288,3 +288,53 @@ static func skin(base := Color(0.62, 0.56, 0.5), seed_ := 71) -> ImageTexture:
 				c = c.lerp(Color(0.3, 0.32, 0.2), 0.5)   # rot
 			img.set_pixel(x, y, _quant(c, 12.0))
 	return ImageTexture.create_from_image(img)
+
+## Rows of book spines (libraries, archives): two rows per tile, spines of random width, height
+## and faded colors, gilt bands, dark gaps. `faded` 0..1 washes them toward grey dust.
+static func book_spines(seed_ := 91, faded := 0.0) -> ImageTexture:
+	var img := _img()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var n := _noise(seed_, 0.3)
+	var cols := [Color(0.35, 0.1, 0.08), Color(0.12, 0.2, 0.12), Color(0.1, 0.12, 0.25), Color(0.4, 0.3, 0.16), Color(0.22, 0.14, 0.1), Color(0.3, 0.28, 0.24)]
+	for row in 2:
+		var y0 := row * 32
+		var x := 0
+		while x < 64:
+			var w := rng.randi_range(3, 6)
+			var top := y0 + rng.randi_range(2, 9)
+			var c: Color = cols[rng.randi() % cols.size()]
+			c = c.lerp(Color(0.33, 0.32, 0.3), faded * rng.randf_range(0.6, 1.0))
+			var band := rng.randi_range(top + 3, y0 + 20)
+			for xx in range(x, mini(x + w, 64)):
+				for y in range(y0, y0 + 32):
+					var v := 0.5 + 0.5 * n.get_noise_2d(xx, y)
+					var p := Color(0.03, 0.025, 0.02)
+					if y >= top and y < y0 + 30 and xx < x + w - 1 and xx < 64:
+						p = c * (0.7 + 0.5 * v)
+						if xx == x:
+							p = p * 0.6   # spine edge shadow
+						if y == band or y == band + 2:
+							p = Color(0.6, 0.48, 0.22).lerp(Color(0.35, 0.34, 0.32), faded) * (0.6 + 0.4 * v)
+					elif y >= y0 + 30:
+						p = Color(0.22, 0.15, 0.1) * (0.8 + 0.3 * v)   # shelf board
+					img.set_pixel(xx, y, _quant(p, 12.0))
+			x += w
+	return ImageTexture.create_from_image(img)
+
+## Pale ash / dust with darker flecks (ash statues, dust-covered floors and cloth).
+static func ash(base := Color(0.5, 0.48, 0.45), seed_ := 97) -> ImageTexture:
+	var img := _img()
+	var n := _noise(seed_, 0.12)
+	var m := _noise(seed_ + 1, 0.6)
+	for y in 64:
+		for x in 64:
+			var v := 0.5 + 0.5 * n.get_noise_2d(x, y)
+			var f := m.get_noise_2d(x, y)
+			var c := base * (0.75 + 0.35 * v)
+			if f > 0.55:
+				c = c * 0.55
+			elif f < -0.6:
+				c = c * 1.15
+			img.set_pixel(x, y, _quant(c, 12.0))
+	return ImageTexture.create_from_image(img)

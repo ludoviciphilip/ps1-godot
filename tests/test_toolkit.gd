@@ -48,6 +48,9 @@ func _ready() -> void:
 	_test_vista()
 	await _test_music_switch()
 	await _test_event_freeze()
+	_test_interiors()
+	await _test_crumble()
+	await _test_lift()
 	await _test_foot_lock()
 	await _test_blade_trail()
 	print("RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
@@ -92,6 +95,72 @@ func _test_event_freeze() -> void:
 	check(during == Node.PROCESS_MODE_DISABLED and enemy.process_mode == Node.PROCESS_MODE_INHERIT, "events: enemies freeze during an event and resume after")
 	ev.free()
 	enemy.free()
+
+func _test_interiors() -> void:
+	print("PS1Gothic interiors")
+	var g := PS1Gothic.new()
+	g.table(Vector3.ZERO, 6.0)
+	g.chair(Vector3(2, 0, 0), PI)
+	g.throne(Vector3(0, 0, 8))
+	g.bookcase(Vector3(-4, 0, 0), 2.0, 3.0)
+	g.gallery(Vector3(0, 4, -6), 8.0)
+	var top := g.spiral_stair(Vector3(8, 0, 0), 6.0)
+	var tips := g.chandelier(Vector3(0, 6, 0))
+	var can := g.candelabrum(Vector3(3, 0, 3))
+	g.portrait(Vector3(0, 2, -9))
+	var m := g.mesh()
+	check(m.get_surface_count() >= 3 and "books" in g.surface_names and "iron" in g.surface_names, "interiors: surfaces stone/books/iron (%s)" % [g.surface_names])
+	check(absf(top.y - 6.0) < 0.01 and tips.size() == 8 and can.size() == 3, "interiors: spiral stair reaches its height, candle tips (%s, %d, %d)" % [top, tips.size(), can.size()])
+	var body := g.build({stone = null}, true)
+	check(body is StaticBody3D and body.get_child_count() > 20, "interiors: collision shapes (%d)" % body.get_child_count())
+	body.free()
+	check(PS1Textures.book_spines().get_width() == 64 and PS1Textures.ash().get_width() == 64, "interiors: book_spines/ash textures")
+
+func _test_crumble() -> void:
+	print("PS1Crumble")
+	var holder := Node3D.new()
+	holder.position = Vector3(500, 0, 0)
+	add_child(holder)
+	var g := PS1Gothic.new()
+	g.box(Vector3(0, 1, 0), Vector3(0.6, 2, 0.6))
+	var statue := g.build({stone = PS1.material(PS1Textures.ash())}, true)
+	holder.add_child(statue)
+	var c := PS1Crumble.crumble(statue, 0.4)
+	await get_tree().create_timer(0.2).timeout
+	var mid: Vector2 = (statue.get_child(0) as MeshInstance3D).get_instance_shader_parameter("ps1_crumble")
+	await c.finished
+	await get_tree().process_frame
+	var cs := statue.get_child(1) as CollisionShape3D
+	check(mid.x > 0.0 and mid.x < 2.4 and not statue.visible and cs.disabled and c.get_node_or_null("AshHeap") != null, "crumble: edge sweeps down, hides, no collision, ash heap (edge %.2f)" % mid.x)
+	var r := PS1Crumble.reform_node(statue, 0.3)
+	await r.finished
+	await get_tree().process_frame
+	check(statue.visible and (statue.get_child(0) as MeshInstance3D).get_instance_shader_parameter("ps1_crumble") == Vector2.ZERO, "crumble: reform shows it again")
+	holder.free()
+
+func _test_lift() -> void:
+	print("PS1Lift")
+	PS1Events.set_var("test_lift", 0)
+	var lift := PS1Lift.new()
+	lift.stops = PackedVector3Array([Vector3.ZERO, Vector3(0, 2, 0)])
+	lift.speed = 6.0
+	lift.variable = "test_lift"
+	lift.build_platform()
+	lift.position = Vector3(600, 0, 0)
+	add_child(lift)
+	var got := [-1]
+	lift.arrived.connect(func(i): got[0] = i)
+	PS1Events.set_var("test_lift", 1)
+	await get_tree().create_timer(1.0).timeout
+	check(got[0] == 1 and absf(lift.position.y - 2.0) < 0.01, "lift: a variable sends it to the stop (y %.2f)" % lift.position.y)
+	lift.free()
+	var again := PS1Lift.new()
+	again.variable = "test_lift"
+	again.stops = PackedVector3Array([Vector3.ZERO, Vector3(0, 2, 0)])
+	add_child(again)
+	check(absf(again.position.y - 2.0) < 0.01, "lift: a reload starts at the saved stop (var %d, y %.2f, cur %d)" % [PS1Events.get_var("test_lift"), again.position.y, again.current])
+	again.free()
+	PS1Events.vars.erase("test_lift")
 
 func _test_foot_lock() -> void:
 	print("PS1FootLock")
