@@ -229,6 +229,32 @@ static func slate_roof() -> ImageTexture:
 			img.set_pixel(x, y, _quant(c, 12.0))
 	return ImageTexture.create_from_image(img)
 
+## Royal/hooded cloak cloth for `PS1Cloak` (mode "cutout"): heavy vertical folds, a trim band
+## along the edges and a frayed, moth-eaten hem (alpha holes at the bottom).
+static func cloak(cloth := Color(0.32, 0.05, 0.08), trim := Color(0.6, 0.46, 0.2), seed_ := 9, wear := 0.5) -> ImageTexture:
+	var img := _img_rgba()
+	img.fill(Color(0, 0, 0, 0))
+	var n := _noise(seed_, 0.2)
+	var holes := _noise(seed_ + 7, 0.35)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var cuts := []
+	for i in 16:
+		cuts.append(rng.randi_range(52, 63))
+	for x in 64:
+		var bottom: int = cuts[x / 4] - absi(x % 4 - 2)
+		var fold := 0.5 + 0.5 * sin(x * 0.55 + 0.6 * sin(x * 0.21))
+		for y in bottom:
+			var v := 0.5 + 0.5 * n.get_noise_2d(x, y)
+			# moth-eaten: holes grow toward the hem
+			if y > 38 and holes.get_noise_2d(x, y) > 0.55 - wear * float(y - 38) / 40.0:
+				continue
+			var c := cloth * (0.5 + 0.45 * fold + 0.3 * (v - 0.5))
+			if x < 3 or x > 60 or (y > bottom - 5):
+				c = trim * (0.6 + 0.4 * v) * (0.7 + 0.3 * fold)
+			img.set_pixel(x, y, Color(_quant(Color(c.r, c.g, c.b), 12.0), 1.0))
+	return ImageTexture.create_from_image(img)
+
 ## Tattered heraldic banner with an emblem (mode "cutout"; map the full 0..1 UV on a quad).
 static func banner(cloth := Color(0.35, 0.05, 0.06), trim := Color(0.55, 0.42, 0.2), seed_ := 3) -> ImageTexture:
 	var img := _img_rgba()

@@ -12,6 +12,8 @@ class_name PS1Audit
 extends RefCounted
 
 const VISUAL_LAYER := 1 << 30
+## Side offset of the confirmation rays that rule out box-seam false positives (m).
+const SEAM_OFFSET := 0.03
 
 ## Returns one point per 1 m cell where a visible surface has no collider behind it (within
 ## `slack` m). `floors_from` = heights to look down from for walkable floor (one per storey).
@@ -70,6 +72,16 @@ static func missing_collision(root: Node3D, area: AABB, step := 0.5, floors_from
 							continue
 						var c := space.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + d * (vd + slack), mask))
 						if c.is_empty():
+							# a ray running exactly along a collider's face/edge (grid point on a box
+							# seam) grazes it and misses: confirm with two rays a few cm to each side
+							var side := Vector3(-d.z, 0, d.x) * SEAM_OFFSET
+							var seam := false
+							for s in [side, -side]:
+								var cs := space.intersect_ray(PhysicsRayQueryParameters3D.create(o + s, o + s + d * (vd + slack), mask))
+								if not cs.is_empty():
+									seam = true
+							if seam:
+								continue
 							holes += 1
 							if not first_hit.is_finite():
 								first_hit = v.position

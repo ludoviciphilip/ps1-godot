@@ -52,6 +52,7 @@ func _ready() -> void:
 	await _test_crumble()
 	await _test_lift()
 	_test_region()
+	await _test_cloak()
 	await _test_foot_lock()
 	await _test_blade_trail()
 	print("RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
@@ -162,6 +163,48 @@ func _test_lift() -> void:
 	check(absf(again.position.y - 2.0) < 0.01, "lift: a reload starts at the saved stop (var %d, y %.2f, cur %d)" % [PS1Events.get_var("test_lift"), again.position.y, again.current])
 	again.free()
 	PS1Events.vars.erase("test_lift")
+
+func _test_cloak() -> void:
+	print("PS1Cloak")
+	var holder := Node3D.new()
+	holder.position = Vector3(600, 0, 0)
+	add_child(holder)
+	var sk := Skeleton3D.new()
+	holder.add_child(sk)
+	for b in [["root", -1, Vector3.ZERO], ["spine", 0, Vector3(0, 1.2, 0)], ["l", 1, Vector3(-0.2, 0.3, 0)], ["r", 1, Vector3(0.2, 0.3, 0)]]:
+		var i := sk.add_bone(b[0])
+		if b[1] >= 0:
+			sk.set_bone_parent(i, b[1])
+		sk.set_bone_rest(i, Transform3D(Basis(), b[2]))
+		sk.set_bone_pose_position(i, b[2])
+	var c := PS1Cloak.attach(sk, "l", "r", 1.0, {spread = 1.2, back = 0.1, colliders = {spine = 0.22}})
+	for i in 120:
+		sk.set_bone_pose_position(1, Vector3(0, 1.2, 0))   # keep the skeleton dirty like an animated one
+		await get_tree().physics_frame
+	var b := c.bottom_center() - holder.global_position
+	check(absf(b.y - 0.5) < 0.12 and b.z < 0.0, "cloak: hangs down behind the shoulders (bottom at %s)" % b)
+	var inside := 0
+	for j in c.rows:
+		for i in c.columns:
+			if (c.point(i, j) - (holder.global_position + Vector3(0, 1.2, 0))).length() < 0.21:
+				inside += 1
+	check(inside == 0, "cloak: stays out of the body collider (%d points inside)" % inside)
+	# the character lunges forward: the hem trails behind, then settles back
+	for i in 10:
+		holder.position.z += 0.08
+		await get_tree().physics_frame
+	var lag := (holder.global_position.z - 0.0) - c.bottom_center().z
+	check(lag > 0.25, "cloak: trails behind a lunge (%.2f m)" % lag)
+	for i in 120:
+		await get_tree().physics_frame
+	var settle := holder.global_position.z - c.bottom_center().z
+	check(settle < lag and settle > 0.0, "cloak: settles back (%.2f m)" % settle)
+	check(c.mesh.get_surface_count() == 1 and c.custom_aabb.size.y > 0.8, "cloak: mesh rebuilt with a live AABB")
+	holder.position = Vector3(900, 0, 0)   # teleport
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(c.bottom_center().distance_to(Vector3(900, 0.5, -0.1)) < 0.6, "cloak: resets after a teleport")
+	holder.free()
 
 func _test_region() -> void:
 	print("PS1Region")
