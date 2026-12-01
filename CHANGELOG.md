@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.16.0
+- **PS1Region** (new): the map of a big interconnected area (areas, passages with variable
+  requirements, one-way drops, what each place gives) and `check()`, which explores every
+  situation the player can reach and reports softlocks, unreachable areas, unused/never-given
+  variables and shortcuts that save nothing. `can_finish(area, vars)` checks one save;
+  `to_dot()` draws it.
+
 ## 1.15.0
 - **Interiors** in PS1Gothic: `table()`, `chair()`, `throne()`, `bookcase()` (books on surface
   "books"), `gallery()` (walkway with railing; `gaps` leave openings where bridges join),

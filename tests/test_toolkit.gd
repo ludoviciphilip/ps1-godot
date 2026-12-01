@@ -51,6 +51,7 @@ func _ready() -> void:
 	_test_interiors()
 	await _test_crumble()
 	await _test_lift()
+	_test_region()
 	await _test_foot_lock()
 	await _test_blade_trail()
 	print("RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
@@ -161,6 +162,31 @@ func _test_lift() -> void:
 	check(absf(again.position.y - 2.0) < 0.01, "lift: a reload starts at the saved stop (var %d, y %.2f, cur %d)" % [PS1Events.get_var("test_lift"), again.position.y, again.current])
 	again.free()
 	PS1Events.vars.erase("test_lift")
+
+func _test_region() -> void:
+	print("PS1Region")
+	var r := PS1Region.new()
+	r.area("yard", true)
+	r.link("yard", "crypt")
+	r.link("crypt", "boss", "runes")
+	r.link("boss", "sewer", "boss_dead", true, "cave-in")
+	r.link("sewer", "yard", "sewer_key", true, "ladder")
+	r.link("yard", "throne", "boss_dead")
+	r.link("yard", "attic", "never")
+	r.give("crypt", "runes")
+	r.give("boss", "boss_dead")
+	r.give("crypt", "sewer_key")      # forgotten in the crypt: falling into the sewer without it = stuck
+	r.give("throne", "throne_dead")
+	r.give("yard", "trinket")
+	r.goal = "throne_dead"
+	var rep: Dictionary = r.check("yard")
+	var stuck: bool = rep.softlocks.any(func(s): return s.area == "sewer")
+	check(rep.finishable and not rep.ok and stuck, "region: finds the softlock in the sewer (%d situations)" % rep.softlocks.size())
+	check("attic" in rep.unreachable_areas and "trinket" in rep.unused_variables and "never" in rep.never_given, "region: unreachable area, unused and never-given variables")
+	r.give("sewer", "sewer_key")      # the key is down there too
+	rep = r.check("yard")
+	check(rep.ok and r.can_finish("sewer", {runes = true, boss_dead = true}), "region: fixed graph is ok: %s" % r.describe(rep).get_slice("\n", 0))
+	check(r.to_dot().begins_with("digraph"), "region: to_dot")
 
 func _test_foot_lock() -> void:
 	print("PS1FootLock")

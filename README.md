@@ -446,6 +446,32 @@ lift.build_platform(Vector3(3, 0.3, 3), wood_mat)
 add_child(lift)
 ```
 
+## Regions: one big interconnected area (1.16)
+
+A Dark Souls area is many places joined by gates, keys, boss doors and shortcuts. **PS1Region**
+is that map as data, and `check()` walks every way the player can play it (each place × each set
+of variables obtained) to prove there is no softlock: from every situation the goal can still be
+reached. It also lists areas nobody can reach, variables nothing needs (a boss door you forgot to
+lock behind its boss), requirements nothing gives, and shortcuts that save nothing.
+
+```gdscript
+var r := PS1Region.new()
+r.goal = "king_dead"
+r.area("yard", true)                                   # true = bonfire
+r.link("yard", "crypt")
+r.link("crypt", "boss", "runes", false, "rune door")   # needs variable "runes"
+r.link("boss", "sewer", "boss_dead", true, "cave-in")  # one way
+r.give("crypt", "runes")                               # obtainable there
+r.give("boss", "boss_dead")
+var report := r.check("yard")
+print(r.describe(report))   # REGION OK / softlock: in sewer with [...]
+print(r.to_dot())           # Graphviz picture of the region
+r.can_finish("sewer", {runes = true, boss_dead = true})   # check one save file
+```
+
+Keep the map next to your levels and run it in CI or a tool scene whenever you add a key or a
+shortcut.
+
 ## Navigation, inventory and combat effects
 
 **Navigation for code-built levels.** Levels made with PS1Gothic / the level painter don't ship a
