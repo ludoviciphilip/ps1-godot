@@ -309,9 +309,9 @@ func _capture(e: InputEvent) -> void:
 			got = InputEventMouseButton.new(); got.button_index = e.button_index
 	else:
 		if e is InputEventJoypadButton and e.pressed:
-			got = InputEventJoypadButton.new(); got.button_index = e.button_index
+			got = InputEventJoypadButton.new(); got.button_index = e.button_index; got.device = -1   # any pad
 		elif e is InputEventJoypadMotion and absf(e.axis_value) > 0.6:
-			got = InputEventJoypadMotion.new(); got.axis = e.axis; got.axis_value = signf(e.axis_value)
+			got = InputEventJoypadMotion.new(); got.axis = e.axis; got.axis_value = signf(e.axis_value); got.device = -1
 	if got == null:
 		return
 	PS1Settings.rebind(StringName(_rows[sel].key.get_file()), "kb" if col == 0 else "pad", got)

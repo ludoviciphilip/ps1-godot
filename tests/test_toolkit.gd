@@ -779,6 +779,9 @@ func _test_on_signal() -> void:
 
 func _test_settings() -> void:
 	print("PS1Settings")
+	var jb := PS1Settings.string_to_event("joy:0")
+	var ja := PS1Settings.string_to_event("axis:1:-1")
+	check(jb.device == -1 and ja.device == -1, "saved pad bindings answer every controller, not only pad 0")
 	PS1Settings.setup()
 	PS1Settings.set_value("video/jitter", false)
 	check(float(PS1.get_global("ps1_jitter_enabled")) == 0.0, "jitter off applied to the shader global")

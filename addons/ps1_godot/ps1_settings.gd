@@ -240,9 +240,9 @@ static func string_to_event(s: String) -> InputEvent:
 		"mouse":
 			var e := InputEventMouseButton.new(); e.button_index = int(p[1]); return e
 		"joy":
-			var e := InputEventJoypadButton.new(); e.button_index = int(p[1]); return e
+			var e := InputEventJoypadButton.new(); e.button_index = int(p[1]); e.device = -1; return e
 		"axis":
-			var e := InputEventJoypadMotion.new(); e.axis = int(p[1]); e.axis_value = float(p[2]); return e
+			var e := InputEventJoypadMotion.new(); e.axis = int(p[1]); e.axis_value = float(p[2]); e.device = -1; return e
 	return null
 
 const _JOY := ["A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "R3", "LB", "RB", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]

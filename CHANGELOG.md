@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.1
+- Fix: pad bindings loaded from the settings file or captured in the Controls menu were tied to
+  controller #0 (`InputEvent.device` defaults to 0), so with a second controller plugged in first
+  (or a remapper's virtual pad) none of the buttons answered. They now use device -1 (any pad).
+
 ## 1.17.0
 - **PS1Cloak** (new): Verlet cloth cape pinned between two bones, with sphere colliders on bones,
   damping measured in the character's frame plus air drag (no "superhero cape" while walking),
