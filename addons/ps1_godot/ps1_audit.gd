@@ -135,9 +135,14 @@ static func _visual_colliders(root: Node3D) -> Array[StaticBody3D]:
 	return made
 
 static func _under_character(n: Node) -> bool:
+	if n is PS1Cloak:
+		return true
 	var p := n.get_parent()
 	while p:
-		if p is CharacterBody3D or p is RigidBody3D or p is GPUParticles3D or p is CPUParticles3D:
+		# characters, and procedural figures used as props (statues): their capes and limbs are
+		# not walls
+		if p is CharacterBody3D or p is RigidBody3D or p is GPUParticles3D or p is CPUParticles3D \
+				or p is PS1Biped or p is PS1Creature:
 			return true
 		p = p.get_parent()
 	return false

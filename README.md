@@ -472,6 +472,28 @@ r.can_finish("sewer", {runes = true, boss_dead = true})   # check one save file
 Keep the map next to your levels and run it in CI or a tool scene whenever you add a key or a
 shortcut.
 
+## Cloaks and capes (1.17)
+
+**PS1Cloak** hangs a small Verlet cloth from a rigged character: the top edge is pinned between
+two bones (the shoulders), gravity and air drag pull the rest, and spheres on bones (spine, hips,
+legs) keep it out of the body. It trails behind lunges and turns, swings back on its own, and
+needs no keyframes or physics bodies. Sizes are world metres, so imported rigs with odd bone
+scales (Mixamo) work as-is.
+
+```gdscript
+var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+var cape := PS1Cloak.attach(sk, "mixamorig_LeftArm", "mixamorig_RightArm", 2.0, {
+    spread = 1.15, flare = 1.45, back = 0.25,
+    material = PS1.make(PS1Textures.cloak(Color(0.3, 0.06, 0.1)), {mode = "cutout"}),
+    colliders = {mixamorig_Spine2 = 0.3, mixamorig_Hips = 0.3,
+                 mixamorig_LeftUpLeg = 0.18, mixamorig_RightUpLeg = 0.18}})
+```
+
+`damping` calms the swing (measured in the character's frame, so it doesn't drag the hem back
+while walking); `drag` is the air resistance that streams it back with speed; `wind`/`wind_dir`
+add gusts. `PS1Textures.cloak(cloth, trim, seed, wear)` paints folds, a trim band and a
+moth-eaten hem for the cutout shader. Teleports are detected and the cloth resets.
+
 ## Navigation, inventory and combat effects
 
 **Navigation for code-built levels.** Levels made with PS1Gothic / the level painter don't ship a

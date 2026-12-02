@@ -920,6 +920,9 @@ func chair(base: Vector3, rot_y := 0.0, back := 0.7) -> PS1Gothic:
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			box(_rp(base, rot_y, Vector3(sx * 0.2, 0.21, sz * 0.2)), Vector3(0.06, 0.42, 0.06), rot_y, false, false)
+	# one solid block for the whole chair (legs and back would be fiddly colliders)
+	if props_collide:
+		_solid_rot(_rp(base, rot_y, Vector3(0, (0.48 + back) * 0.5, 0.0)), Vector3(0.5, 0.48 + back, 0.5), rot_y)
 	return self
 
 ## Throne on a two-step plinth: tall pointed back, broad armrests. The sitter faces -Z.

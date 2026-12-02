@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.17.0
+- **PS1Cloak** (new): Verlet cloth cape pinned between two bones, with sphere colliders on bones,
+  damping measured in the character's frame plus air drag (no "superhero cape" while walking),
+  wind gusts and automatic reset on teleports. `PS1Textures.cloak()` paints a folded, trimmed,
+  moth-eaten cloth for it.
+- PS1Audit: no more false holes where a grid point lands exactly on the seam of a box collider
+  (two confirmation rays 3 cm to each side), and capes/limbs of PS1Biped/PS1Creature figures used
+  as props (statues) are no longer treated as walls.
+
 ## 1.16.0
 - **PS1Region** (new): the map of a big interconnected area (areas, passages with variable
   requirements, one-way drops, what each place gives) and `check()`, which explores every
