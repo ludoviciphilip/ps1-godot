@@ -117,6 +117,15 @@ func flash(node: Node, color := Color.WHITE, duration := 0.12) -> void:
 				m.set_instance_shader_parameter("ps1_flash", Color(color.r, color.g, color.b, a)),
 		1.0, 0.0, duration)
 
+## Rim light on every mesh under node (PS1 materials, including cutout and unlit): a banded,
+## dithered light on the edges, so a dark character separates from a dark background. Off until
+## you call it. Stored per instance: materials are not duplicated and material swaps keep it.
+## Meshes added under node later are lit too. strength 0 turns it off.
+##   PS1.rim(player, Color(0.45, 0.6, 0.95), 0.6)
+## width = how far it reaches in from the silhouette (0..1), steps = brightness bands.
+func rim(node: Node, color := Color(0.5, 0.65, 1.0), strength := 0.6, width := 0.6, steps := 3) -> void:
+	PS1Rim.apply(node, color, strength, width, steps)
+
 ## Instance uniforms only exist on shader materials: setting one on a surface without a material
 ## (or on a Label3D) floods the log with errors.
 static func _has_shader_material(g: GeometryInstance3D) -> bool:

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **PS1.rim()** (new): banded, dithered rim light on a whole node, to separate dark characters
+  from dark backgrounds. Per instance (color, strength, width, bands), works with cutout and
+  unlit materials, follows meshes attached later. Off by default: nothing changes until called.
 - **PS1Crypt** (new, extends PS1Gothic): `ribbed_vault()` (with a skylight opening),
   `worn_column()`, `floor_slab()` with holes, `floor_grate()` flush over a pit of bones,
   `burial_niche()` and `shrouded_body()`, `faceless_figure()` / `effigy_slab()` (3 variants;

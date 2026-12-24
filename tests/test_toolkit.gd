@@ -59,6 +59,7 @@ func _ready() -> void:
 	await _test_crypt_solids()
 	_test_crypt_textures()
 	await _test_light_shaft()
+	await _test_rim()
 	print("RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(1 if _fails else 0)
 
@@ -1486,3 +1487,41 @@ func _test_light_shaft() -> void:
 			alive += p.alive_count()
 	check(alive >= 12, "shaft: motes already in the beam (%d)" % alive)
 	s.free()
+
+func _test_rim() -> void:
+	print("PS1.rim")
+	var root := Node3D.new()
+	add_child(root)
+	var mk := func(parent: Node, mode: String) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.material = PS1.make(null, {mode = mode})
+		mi.mesh = bm
+		parent.add_child(mi)
+		return mi
+	var body: MeshInstance3D = mk.call(root, "cutout")
+	var limb: MeshInstance3D = mk.call(body, "opaque")
+	check(body.get_instance_shader_parameter("ps1_rim") == null, "rim: off until asked for")
+	var mat := body.get_active_material(0)
+	PS1.rim(root, Color(0.2, 0.4, 0.8), 0.5, 0.7, 4)
+	var v: Vector4 = body.get_instance_shader_parameter("ps1_rim")
+	check(v.is_equal_approx(Vector4(0.2, 0.4, 0.8, 0.5)) and limb.get_instance_shader_parameter("ps1_rim") == v, "rim: every mesh, cutout included")
+	check(body.get_instance_shader_parameter("ps1_rim_shape") == Vector2(0.7, 4.0), "rim: width and bands")
+	check(body.get_active_material(0) == mat, "rim: materials are not duplicated")
+	body.set_surface_override_material(0, PS1.make(null))
+	check(body.get_instance_shader_parameter("ps1_rim") == v, "rim: survives a material swap")
+	var sword: MeshInstance3D = mk.call(limb, "opaque")
+	await get_tree().process_frame
+	check(sword.get_instance_shader_parameter("ps1_rim") == v, "rim: meshes attached later are lit too")
+	var other: MeshInstance3D = mk.call(self, "opaque")
+	await get_tree().process_frame
+	check(other.get_instance_shader_parameter("ps1_rim") == null, "rim: nothing outside the node")
+	PS1.rim(root, Color.WHITE, 0.3)
+	check(root.find_children("*", "PS1Rim", false, false).size() == 1, "rim: calling again replaces it")
+	PS1.rim(root, Color.WHITE, 0.0)
+	check(body.get_instance_shader_parameter("ps1_rim") == Vector4.ZERO and not root.has_node("PS1Rim"), "rim: strength 0 turns it off")
+	other.free()
+	root.free()
+	for mode in PS1Convert.SHADERS:
+		var names: Array = (PS1Convert.SHADERS[mode] as Shader).get_shader_uniform_list().map(func(u): return u.name)
+		check("albedo_tex" in names, "rim: %s shader still compiles" % mode)

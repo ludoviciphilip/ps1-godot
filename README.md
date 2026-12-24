@@ -405,6 +405,24 @@ edge, paint the land on both sides and join them first: `PS1Backdrop.stitch([lef
 **PS1Audit.missing_collision(root, area)** lists spots where a wall is visible but has no
 collider — run it headless on every level after big edits.
 
+## Rim light (PS1.rim)
+
+A dark character vanishes against a dark hall. `PS1.rim()` adds a backlight on the edges of
+every mesh under a node: banded and dithered like the rest of the picture, stronger from above
+than from the floor, so it reads as light from the room and not as a cartoon outline. It works
+on every PS1 material (cutout and unlit too) and is off until you call it.
+
+```gdscript
+PS1.rim(player, Color(0.45, 0.6, 0.95), 0.6)    # cold rim for a crypt
+PS1.rim(enemy, Color(0.45, 0.6, 0.95), 0.35)    # weaker on enemies
+PS1.rim(player, Color.WHITE, 0.0)               # off
+# rim(node, color, strength, width := 0.6, steps := 3)
+```
+
+It is an instance uniform: materials are not duplicated, material swaps (tints, ash) keep it,
+`PS1.flash()` is independent, and meshes attached later (weapon, shield, crown) are lit too.
+Pick the color of the area's ambient light; around 0.3 to 0.7 strength stays subtle.
+
 ## Crypts (PS1Crypt)
 
 `PS1Crypt` is a `PS1Gothic` with the pieces of an underground tomb hall, so one builder mixes

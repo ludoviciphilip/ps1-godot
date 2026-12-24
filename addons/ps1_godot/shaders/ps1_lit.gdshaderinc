@@ -34,6 +34,12 @@ instance uniform vec4 ps1_fade = vec4(0.0);
 // below it (0 = off). Sweeping x downward dissolves a body from the top, PS1-dither style.
 instance uniform vec2 ps1_crumble = vec2(0.0);
 
+// Per-instance rim light (backlight that separates a figure from a dark background):
+// rgb = color, a = strength (0 = off, the default). Set with PS1.rim().
+instance uniform vec4 ps1_rim = vec4(0.0);
+// x = how far the rim reaches in from the silhouette (0..1), y = brightness bands.
+instance uniform vec2 ps1_rim_shape = vec2(0.6, 3.0);
+
 // (uv * w, w): dividing in fragment() undoes perspective correction -> affine mapping.
 varying vec3 affine_uv;
 
@@ -112,15 +118,28 @@ void fragment() {
 	}
 #endif
 	albedo = mix(albedo, ps1_flash.rgb, ps1_flash.a);
+	vec3 rim = vec3(0.0);
+	if (ps1_rim.a > 0.0) {
+		vec3 n = normalize(NORMAL);
+		float edge = 1.0 - abs(dot(n, normalize(VIEW)));
+		float r = smoothstep(1.0 - ps1_rim_shape.x, 1.0, edge);
+		// Light of the surroundings, not an outline: strong from above, little from the floor.
+		r *= clamp((mat3(INV_VIEW_MATRIX) * n).y * 0.8 + 0.75, 0.12, 1.0);
+		// PS1 look: a few flat bands, their borders dithered on the low-res grid.
+		float bands = max(ps1_rim_shape.y, 1.0);
+		r = min(floor(r * bands + b) / bands, 1.0);
+		// Mostly added, so black cloth still catches it; lighter surfaces catch a bit more.
+		rim = ps1_rim.rgb * ps1_rim.a * r * (0.7 + albedo);
+	}
 #ifdef PS1_UNLIT
 	// PS1 vertex colors were a 2x modulation (128 = 1.0): lets baked light go above 1.
 	vec3 vc = use_vertex_color ? COLOR.rgb * 2.0 : vec3(1.0);
-	ALBEDO = albedo * vc + emission_color * emission_energy + ps1_flash.rgb * ps1_flash.a * 0.6;
+	ALBEDO = albedo * vc + emission_color * emission_energy + ps1_flash.rgb * ps1_flash.a * 0.6 + rim;
 #else
 	if (use_vertex_color) {
 		albedo *= COLOR.rgb;
 	}
 	ALBEDO = albedo;
-	EMISSION = emission_color * emission_energy + ps1_flash.rgb * ps1_flash.a * 0.6;
+	EMISSION = emission_color * emission_energy + ps1_flash.rgb * ps1_flash.a * 0.6 + rim;
 #endif
 }
