@@ -405,6 +405,40 @@ edge, paint the land on both sides and join them first: `PS1Backdrop.stitch([lef
 **PS1Audit.missing_collision(root, area)** lists spots where a wall is visible but has no
 collider — run it headless on every level after big edits.
 
+## Crypts (PS1Crypt)
+
+`PS1Crypt` is a `PS1Gothic` with the pieces of an underground tomb hall, so one builder mixes
+both. Every piece faces +Z at `rot_y` 0; solid ones collide as one or two simple shapes.
+
+```gdscript
+var g := PS1Crypt.new()
+var hole := Rect2(2.0, -8.0, 1.6, 1.6)
+g.floor_slab(Vector3(0, 0, -14), Vector2(12, 28), [hole])
+g.floor_grate(Vector3(2.8, 0, -7.2), Vector2(1.6, 1.6))       # flush, walkable, bones below
+g.worn_column(Vector3(-4.3, 0, -7), 0.4, 5.2)
+g.ribbed_vault(Vector3(0, 0, -10.5), Vector2(8.6, 7), 5.2, 2.6, Vector2(2.2, 2.2))
+g.skylight(Vector3(0, 7.8, -10.5), Vector2(2.2, 2.2))
+g.effigy_slab(Vector3(-5, 0, -10), PI / 2.0, 1, "cracked")   # or "whole", "fallen"
+g.burial_niche(Vector3(-6, 0, -10), 2.2, 3.0, 0.8, PI / 2.0)
+g.roots(Vector3(-6, 7, -12), Vector3.RIGHT, 4.0)
+g.ash_drift(Vector3(-6, 0, -14), 3.0, 0.9, 0.35, PI / 2.0)
+g.pointed_door(Vector3(0, 0, -27.8), 3.2, 2.8)
+add_child(g.build({stone = stone, rib = rib, effigy = effigy, shroud = shroud, dark = dark,
+    bone = bone, iron = iron, bark = bark, ash = ash, door = door, groove = groove,
+    glow = glow, wax = wax}))
+
+var beam := PS1LightShaft.new()          # visible beam + motes; add your own light
+beam.position = Vector3(0, 7.8, -10.5)
+beam.to = Vector3(0, -7.5, -5)
+add_child(beam)
+```
+
+Other pieces: `sarcophagus()` (lid pushed aside), `shrouded_body()`, `faceless_figure()` (the
+relief alone, ~130 triangles), `ash_ring()`, `candle_cluster()` / `candle_bracket()` (they
+return the flame positions), `bones()`. Textures: `PS1Textures.crypt_stone()`, `crypt_floor()`,
+`carved_stone()`, `shroud()`, `root_bark()`, `grave_ash()`, `bone()`, `door_wood()`,
+`rusty_iron()`, `wax()` — painted in a few value bands so they read at PS1 resolution.
+
 ## Interiors: halls, libraries, throne rooms (1.15)
 
 `PS1Gothic` builds furniture and vertical interiors with the same box-projected, vertex-lit

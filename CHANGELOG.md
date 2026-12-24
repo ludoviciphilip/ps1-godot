@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+- **PS1Crypt** (new, extends PS1Gothic): `ribbed_vault()` (with a skylight opening),
+  `worn_column()`, `floor_slab()` with holes, `floor_grate()` flush over a pit of bones,
+  `burial_niche()` and `shrouded_body()`, `faceless_figure()` / `effigy_slab()` (3 variants;
+  whole, cracked, fallen), `sarcophagus()`, `roots()`, `ash_drift()` / `ash_ring()`,
+  `pointed_door()` with abstract grooves, `skylight()`, `candle_cluster()`, `candle_bracket()`,
+  `bones()`, `ribbon()`.
+- **PS1LightShaft** (new): a dithered additive beam from an opening with motes drifting in it.
+- PS1Textures: painted crypt set (3-4 value bands, no noise) — `crypt_stone()`, `crypt_floor()`,
+  `carved_stone()`, `shroud()`, `root_bark()`, `grave_ash()`, `bone()`, `door_wood()`,
+  `rusty_iron()`, `wax()`.
+
 ## 1.17.1
 - Fix: pad bindings loaded from the settings file or captured in the Controls menu were tied to
   controller #0 (`InputEvent.device` defaults to 0), so with a second controller plugged in first

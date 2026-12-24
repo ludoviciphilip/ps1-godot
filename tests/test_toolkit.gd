@@ -55,6 +55,10 @@ func _ready() -> void:
 	await _test_cloak()
 	await _test_foot_lock()
 	await _test_blade_trail()
+	_test_crypt()
+	await _test_crypt_solids()
+	_test_crypt_textures()
+	await _test_light_shaft()
 	print("RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(1 if _fails else 0)
 
@@ -1345,3 +1349,140 @@ func _test_navigation() -> void:
 	check(not PS1Navigation.can_see(body, Vector3(-4, 1, 0), Vector3(4, 1, 0), 1), "navigation: wall blocks line of sight")
 	check(PS1Navigation.can_see(body, Vector3(-4, 1, 0), Vector3(-4, 1, 8), 1), "navigation: open line of sight")
 	root.free()
+
+func _tris(g: PS1Gothic, surface := "") -> int:
+	var m := g.mesh()
+	var n := 0
+	for i in m.get_surface_count():
+		if surface == "" or m.surface_get_name(i) == surface:
+			n += (m.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return n
+
+func _test_crypt() -> void:
+	print("PS1Crypt")
+	var g := PS1Crypt.new()
+	g.ribbed_vault(Vector3.ZERO, Vector2(8, 6), 5.0, 2.5)
+	var ab := g.mesh().get_aabb()
+	check(g._shapes.is_empty() and absf(ab.end.y - 7.5) < 0.05 and ab.position.y > 4.6, "crypt: ribbed vault spans spring to crown (%s)" % ab)
+	check("rib" in g.surface_names, "crypt: ribs on their own surface")
+	var down := true
+	var a := g.mesh().surface_get_arrays(g.surface_names.find("stone"))
+	for n: Vector3 in a[Mesh.ARRAY_NORMAL]:
+		if n.y > 0.01:
+			down = false
+	check(down, "crypt: vault webs face down")
+	var full := _tris(g, "stone")
+	var holed := PS1Crypt.new().ribbed_vault(Vector3.ZERO, Vector2(8, 6), 5.0, 2.5, Vector2(2, 2))
+	var through := false
+	var hm := holed.mesh()
+	var hv: PackedVector3Array = hm.surface_get_arrays(holed.surface_names.find("stone"))[Mesh.ARRAY_VERTEX]
+	for i in range(0, hv.size(), 3):
+		var c := (hv[i] + hv[i + 1] + hv[i + 2]) / 3.0
+		if absf(c.x) < 0.9 and absf(c.z) < 0.9:
+			through = true
+	check(not through and full > 0, "crypt: vault opening left at the crown")
+	var col := PS1Crypt.new().worn_column(Vector3.ZERO, 0.35, 5.0)
+	check(col._shapes.size() == 1 and col._shapes[0][1] is CylinderShape3D and absf(col.mesh().get_aabb().end.y - 5.0) < 0.01, "crypt: worn column, one collider, asked height")
+	for v in PS1Crypt.EFFIGY_VARIANTS:
+		var f := PS1Crypt.new().faceless_figure(Vector3.ZERO, 2.4, v)
+		var n := _tris(f)
+		var bb := f.mesh().get_aabb()
+		check(n >= 100 and n <= 180, "crypt: effigy %d within budget (%d tris)" % [v, n])
+		check(bb.position.z > -0.01 and absf(bb.end.y - 2.4) < 0.25, "crypt: effigy %d flat-backed, height %.2f" % [v, bb.end.y])
+		for st in PS1Crypt.EFFIGY_STATES:
+			var s := PS1Crypt.new().effigy_slab(Vector3.ZERO, 0.0, v, st)
+			var sb := s.mesh().get_aabb()
+			var want := 2 if st == "fallen" else 1
+			check(s._shapes.size() == want and sb.position.y > -0.05, "crypt: effigy slab %d %s, %d collider(s), on the floor" % [v, st, s._shapes.size()])
+	var whole := _tris(PS1Crypt.new().effigy_slab(Vector3.ZERO, 0.0, 0, "whole"), "dark")
+	var cracked := _tris(PS1Crypt.new().effigy_slab(Vector3.ZERO, 0.0, 0, "cracked"), "dark")
+	check(cracked > whole, "crypt: cracked slab has fissures")
+	var fallen := PS1Crypt.new().effigy_slab(Vector3.ZERO, 0.0, 0, "fallen")
+	check(fallen.mesh().get_aabb().end.y < 1.6, "crypt: fallen slab lies down")
+	var body := PS1Crypt.new().shrouded_body(Vector3.ZERO, 1.7)
+	check(body._shapes.is_empty() and absf(body.mesh().get_aabb().size.x - 1.7) < 0.05, "crypt: shrouded body")
+	var niche := PS1Crypt.new().burial_niche(Vector3.ZERO, 2.2, 3.0, 0.8)
+	var nb := niche.mesh().get_aabb()
+	check(niche._shapes.size() == 1 and nb.end.z < 0.01 and nb.position.z > -0.81, "crypt: niche behind its front face, one box")
+	check(_tris(niche, "shroud") > _tris(PS1Crypt.new().burial_niche(Vector3.ZERO, 2.2, 3.0, 0.8, 0.0, 3, 1, 1), "shroud"), "crypt: niche occupancy mask")
+	var sar := PS1Crypt.new().sarcophagus(Vector3.ZERO)
+	check(sar._shapes.size() == 2 and sar.mesh().get_aabb().end.z > 0.7, "crypt: sarcophagus with the lid slid off, 2 boxes")
+	var roots := PS1Crypt.new().roots(Vector3(0, 4, 0), Vector3(0, 0, 1), 2.0)
+	check(roots._shapes.is_empty() and roots.mesh().get_aabb().end.y > 4.0, "crypt: roots break through the ceiling; none solid up high")
+	check(not PS1Crypt.new().roots(Vector3(0, 4, 0), Vector3(0, 0, 1), 3.8, 1.4, 1, 4, 0.17, 0.0)._shapes.is_empty(), "crypt: roots that reach the floor collide")
+	var drift := PS1Crypt.new().ash_drift(Vector3.ZERO, 3.0, 0.9, 0.3)
+	var db := drift.mesh().get_aabb()
+	check(drift._shapes.is_empty() and db.end.y < 0.4 and db.position.z > -0.01, "crypt: ash drift low, in front of its wall")
+	var ring := PS1Crypt.new().ash_ring(Vector3.ZERO)
+	check(ring._shapes.is_empty() and ring.mesh().get_aabb().size.x > 1.4, "crypt: ash ring")
+	var door := PS1Crypt.new().pointed_door(Vector3.ZERO, 3.0, 2.6)
+	var dr := door.mesh().get_aabb()
+	check(door._shapes.size() == 1 and absf(dr.size.x - 3.0) < 0.1 and absf(dr.end.y - (2.6 + 3.0 * 0.866)) < 0.1, "crypt: pointed double door fits its arch")
+	check(_tris(door, "groove") > 40, "crypt: door grooves")
+	var sky := PS1Crypt.new().skylight(Vector3(0, 7, 0))
+	var skm := sky.mesh()
+	check(sky._shapes.is_empty() and skm.get_surface_count() > 0 and "glow" in sky.surface_names, "crypt: skylight with sky glow")
+	var cg := PS1Crypt.new()
+	check(cg.candle_cluster(Vector3.ZERO, 4).size() == 4 and cg.candle_bracket(Vector3(0, 2, 0), Vector3(1, 0, 0)).size() == 2, "crypt: candles give their flame points")
+
+## The pieces stand up in a physics world: the floor and the grate carry a body, walls stop it.
+func _test_crypt_solids() -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var g := PS1Crypt.new()
+	var hole := Rect2(1.0, -0.8, 1.6, 1.6)
+	g.floor_slab(Vector3.ZERO, Vector2(8, 8), [hole])
+	root.add_child(g.build({}))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space := get_world_3d().direct_space_state
+	var down := func(x: float, z: float) -> Dictionary:
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 2, z), Vector3(x, -3, z)))
+	check(down.call(1.8, 0.0).is_empty() and not down.call(0.5, 0.0).is_empty() and not down.call(3.0, 0.0).is_empty(), "crypt: floor slab leaves the hole")
+	var gr := PS1Crypt.new().floor_grate(Vector3(1.8, 0, 0), Vector2(1.6, 1.6))
+	check(gr.mesh().get_aabb().end.y < 0.01 and gr.mesh().get_aabb().position.y < -0.4, "crypt: grate flush with the floor, pit below")
+	root.add_child(gr.build({}))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var hit: Dictionary = down.call(1.8, 0.0)
+	check(not hit.is_empty() and absf(hit.position.y) < 0.01, "crypt: grate collides at floor level")
+	var w := PS1Crypt.new()
+	w.effigy_slab(Vector3(-2, 0, -2), 0.0, 1)
+	w.burial_niche(Vector3(2, 0, -2), 2.2, 3.0, 0.8)
+	w.pointed_door(Vector3(0, 0, 3), 2.0, 1.8)
+	root.add_child(w.build({}))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for p in [[Vector3(-2, 1, 0), Vector3(-2, 1, -3)], [Vector3(2, 1, 0), Vector3(2, 1, -3)], [Vector3(0, 1, 0), Vector3(0, 1, 4)]]:
+		check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(p[0], p[1])).is_empty(), "crypt: solid toward %s" % p[1])
+	root.free()
+
+func _test_crypt_textures() -> void:
+	var all := {stone = PS1Textures.crypt_stone(), floor_ = PS1Textures.crypt_floor(), carved = PS1Textures.carved_stone(),
+		shroud = PS1Textures.shroud(), bark = PS1Textures.root_bark(), ash = PS1Textures.grave_ash(), bone = PS1Textures.bone(),
+		door = PS1Textures.door_wood(), iron = PS1Textures.rusty_iron(), wax = PS1Textures.wax()}
+	for k in all:
+		var img: Image = all[k].get_image()
+		var seen := {}
+		for y in img.get_height():
+			for x in img.get_width():
+				seen[img.get_pixel(x, y).to_rgba32()] = true
+		check(img.get_width() in [64, 128] and seen.size() >= 3 and seen.size() <= 5, "crypt texture %s: %d px, %d painted values" % [k, img.get_width(), seen.size()])
+
+func _test_light_shaft() -> void:
+	print("PS1LightShaft")
+	var s := PS1LightShaft.new()
+	s.to = Vector3(0, -6, -3)
+	s.motes = 12
+	add_child(s)
+	await get_tree().process_frame
+	var mi: MeshInstance3D = s.find_children("*", "MeshInstance3D", false, false)[0]
+	var ab := mi.mesh.get_aabb()
+	check(absf(ab.position.y + 6.0) < 0.01 and ab.position.z < -3.0, "shaft: reaches its foot")
+	check(mi.has_meta("ps1_no_bake") and mi.has_meta("ps1_no_audit"), "shaft: never baked nor audited as a wall")
+	var alive := 0
+	for p in s.find_children("*", "Node3D", false, false):
+		if p is PS1Particles:
+			alive += p.alive_count()
+	check(alive >= 12, "shaft: motes already in the beam (%d)" % alive)
+	s.free()

@@ -364,3 +364,196 @@ static func ash(base := Color(0.5, 0.48, 0.45), seed_ := 97) -> ImageTexture:
 				c = c * 1.15
 			img.set_pixel(x, y, _quant(c, 12.0))
 	return ImageTexture.create_from_image(img)
+
+# ---------------- crypt set (PS1Crypt) ----------------
+# Painted, not noisy: each texture uses 3-4 flat value bands (light edge, face, shade, joint),
+# so it still reads at PS1 resolution. 64 or 128 px, seamless.
+
+static func _fill(img: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
+	var s := img.get_width()
+	for yy in range(y, y + h):
+		for xx in range(x, x + w):
+			img.set_pixel(posmod(xx, s), posmod(yy, s), c)
+
+## A block with a worn light top/left edge, a shaded foot and two knocked-off corners.
+static func _block(img: Image, x: int, y: int, w: int, h: int, pal: Array, rng: RandomNumberGenerator, dim: bool) -> void:
+	var face: Color = pal[2] if dim else pal[1]
+	_fill(img, x, y, w, h, face)
+	_fill(img, x + 1, y, w - 2, 2, pal[0] if not dim else pal[1])
+	_fill(img, x, y + 1, 1, h - 2, pal[0] if not dim else pal[1])
+	_fill(img, x + 1, y + h - 3, w - 1, 3, pal[2])
+	_fill(img, x + w - 1, y + 2, 1, h - 2, pal[2])
+	for c in 2:
+		var cx := x if rng.randf() < 0.5 else x + w - 4
+		var cy := y if rng.randf() < 0.5 else y + h - 4
+		_fill(img, cx, cy, 4, 2, pal[3])
+		_fill(img, cx + (0 if cx == x else 2), cy + 2, 2, 2, pal[3])
+	# a broad patch of damp or wear
+	if rng.randf() < 0.6:
+		var pw := rng.randi_range(w / 4, w / 2)
+		var px := x + rng.randi_range(2, maxi(w - pw - 2, 3))
+		for i in 5:
+			_fill(img, px + absi(i - 2) * 2, y + h - 8 + i, maxi(pw - absi(i - 2) * 4, 2), 1, pal[2])
+
+## Cool blue-grey crypt ashlar, 128 px: three courses of big blocks, painted bevels.
+static func crypt_stone(seed_ := 5, base := Color(0.34, 0.35, 0.39)) -> ImageTexture:
+	var img := _img(128)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var pal := [base * 1.28, base, base * 0.74, base * 0.36]
+	img.fill(pal[3])
+	var y := 0
+	for h: int in [44, 40, 44]:
+		var x := rng.randi_range(0, 40)
+		var left := 128
+		while left > 0:
+			var w := mini(rng.randi_range(46, 66), left)
+			if left - w < 30:
+				w = left
+			_block(img, x, y, w - 2, h - 3, pal, rng, rng.randf() < 0.3)
+			x += w
+			left -= w
+		y += h
+	return ImageTexture.create_from_image(img)
+
+## Crypt paving, 128 px: irregular flagstones, dark joints, a few cracked slabs.
+static func crypt_floor(seed_ := 11, base := Color(0.3, 0.31, 0.34)) -> ImageTexture:
+	var img := _img(128)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var pal := [base * 1.3, base, base * 0.76, base * 0.42]
+	img.fill(pal[3])
+	var y := 0
+	for h: int in [34, 26, 38, 30]:
+		var x := rng.randi_range(0, 60)
+		var left := 128
+		while left > 0:
+			var w := mini(rng.randi_range(26, 52), left)
+			if left - w < 22:
+				w = left
+			_block(img, x, y, w - 2, h - 2, pal, rng, rng.randf() < 0.35)
+			if rng.randf() < 0.3:
+				var cx := x + rng.randi_range(6, maxi(w - 8, 7))
+				for i in h - 2:
+					cx += rng.randi_range(-1, 1)
+					_fill(img, cx, y + i, 1, 1, pal[3])
+			x += w
+			left -= w
+		y += h
+	return ImageTexture.create_from_image(img)
+
+## Smooth dressed stone for effigies and mouldings, 64 px: long vertical chisel planes.
+static func carved_stone(base := Color(0.5, 0.5, 0.52), seed_ := 3) -> ImageTexture:
+	var img := _img(64)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	img.fill(base)
+	for i in 7:
+		var x := rng.randi_range(0, 63)
+		var y := rng.randi_range(0, 63)
+		var w := rng.randi_range(3, 7)
+		var h := rng.randi_range(16, 36)
+		_fill(img, x, y, w, h, base * 0.84)
+		_fill(img, x + w, y + 2, 1, h - 4, base * 1.14)
+	for i in 5:
+		_fill(img, rng.randi_range(0, 63), rng.randi_range(0, 63), rng.randi_range(3, 6), 2, base * 0.66)
+	return ImageTexture.create_from_image(img)
+
+## Burial shroud, 64 px: slanted wraps of old linen, each with a lit lip and a shadow.
+static func shroud(base := Color(0.55, 0.51, 0.43)) -> ImageTexture:
+	var img := _img(64)
+	for y in 64:
+		for x in 64:
+			var t := posmod(y * 1 + x / 2 + (3 if (x / 32) % 2 == 0 else 0), 16)
+			var k := 1.18 if t < 3 else (1.0 if t < 10 else (0.78 if t < 14 else 0.52))
+			img.set_pixel(x, y, base * k)
+	return ImageTexture.create_from_image(img)
+
+## Gnarled root bark, 64 px: vertical ridges and furrows.
+static func root_bark(base := Color(0.27, 0.22, 0.17), seed_ := 7) -> ImageTexture:
+	var img := _img(64)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	img.fill(base)
+	var x := 0
+	while x < 64:
+		var w := rng.randi_range(5, 10)
+		var phase := rng.randf() * TAU
+		for y in 64:
+			var off := int(round(sin(TAU * y / 64.0 + phase) * 2.0))
+			_fill(img, x + off, y, 2, 1, base * 1.4)
+			_fill(img, x + off + w - 2, y, 2, 1, base * 0.45)
+			_fill(img, x + off + w - 4, y, 2, 1, base * 0.75)
+		x += w
+	return ImageTexture.create_from_image(img)
+
+## Settled grave ash, 64 px: soft wind-laid crescents (no grain).
+static func grave_ash(base := Color(0.46, 0.45, 0.46), seed_ := 13) -> ImageTexture:
+	var img := _img(64)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	img.fill(base)
+	for i in 16:
+		var x := rng.randi_range(0, 63)
+		var y := rng.randi_range(0, 63)
+		var w := rng.randi_range(10, 22)
+		for dx in w:
+			var dy := int(round(sin(PI * dx / float(w)) * 3.0))
+			_fill(img, x + dx, y - dy, 1, 2, base * 1.2)
+			_fill(img, x + dx, y - dy + 2, 1, 2, base * 0.82)
+	return ImageTexture.create_from_image(img)
+
+## Old bone, 64 px.
+static func bone(base := Color(0.62, 0.57, 0.46)) -> ImageTexture:
+	var img := _img(64)
+	img.fill(base)
+	for i in 8:
+		_fill(img, (i * 23) % 64, (i * 41) % 64, 3, 14, base * 0.72)
+		_fill(img, (i * 37 + 9) % 64, (i * 17 + 30) % 64, 6, 3, base * 0.5)
+		_fill(img, (i * 11 + 4) % 64, (i * 29 + 7) % 64, 2, 10, base * 1.15)
+	return ImageTexture.create_from_image(img)
+
+## Weathered grey door planks, 64 px, with sawn joints and nail heads.
+static func door_wood(base := Color(0.34, 0.33, 0.33), seed_ := 17) -> ImageTexture:
+	var img := _img(64)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	for i in 4:
+		var x := i * 16
+		var c := base * (1.0 if i % 2 == 0 else 0.86)
+		_fill(img, x, 0, 16, 64, c)
+		_fill(img, x, 0, 2, 64, base * 0.42)
+		_fill(img, x + 2, 0, 1, 64, base * 1.25)
+		for k in 3:
+			var gx := x + rng.randi_range(5, 13)
+			_fill(img, gx, rng.randi_range(0, 63), 1, rng.randi_range(14, 30), base * 0.68)
+		_fill(img, x + 8, 6 + (i % 2) * 2, 2, 2, base * 0.42)
+		_fill(img, x + 8, 50 - (i % 2) * 2, 2, 2, base * 0.42)
+	return ImageTexture.create_from_image(img)
+
+## Dark iron with rust blooms, 64 px.
+static func rusty_iron(base := Color(0.2, 0.18, 0.18), seed_ := 19) -> ImageTexture:
+	var img := _img(64)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	img.fill(base)
+	for y in 4:
+		_fill(img, 0, y * 16, 64, 2, base * 1.5)
+		_fill(img, 0, y * 16 + 13, 64, 3, base * 0.6)
+	for i in 14:
+		var x := rng.randi_range(0, 63)
+		var y := rng.randi_range(0, 63)
+		for k in 4:
+			_fill(img, x + absi(k - 1), y + k, rng.randi_range(3, 7), 1, Color(0.33, 0.19, 0.12))
+	return ImageTexture.create_from_image(img)
+
+## Candle wax, 64 px: pale with long drips.
+static func wax(base := Color(0.72, 0.63, 0.44)) -> ImageTexture:
+	var img := _img(64)
+	img.fill(base)
+	for i in 10:
+		var x := (i * 13) % 64
+		var h := 10 + (i * 29) % 34
+		_fill(img, x, 0, 3, h, base * 1.18)
+		_fill(img, x + 3, 0, 1, h - 3, base * 0.74)
+	return ImageTexture.create_from_image(img)
