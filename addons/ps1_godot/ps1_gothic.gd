@@ -22,6 +22,11 @@ var uv_meters := 2.0
 ## Faces longer than this are split (vertex lighting needs vertices).
 var max_edge := 1.6
 
+## surface name -> angle in degrees: faces of that surface meeting below it are shaded smooth
+## (organic shapes: statues, roots, cloth). Surfaces not listed stay faceted.
+var smooth_angles := {}
+
+var _uv_fn := Callable()   # (local position, normal) -> UV, to override the box mapping
 var _st := {}            # surface name -> SurfaceTool
 var _cur := "stone"
 var _shapes: Array = []  # [surface, Transform3D, Shape3D] for collisions (boxes / convex)
@@ -72,7 +77,7 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> vo
 	# Godot front faces are clockwise: emit a, c, b for a counter-clockwise quad
 	for p in [a, c, b]:
 		st.set_normal(n)
-		st.set_uv(_uv(p, n))
+		st.set_uv(_uv_fn.call(p, n) if _uv_fn.is_valid() else _uv(p, n))
 		st.add_vertex(p)
 
 ## Quad/triangle wound so its front faces AWAY from `center` (organic shapes, where working out
@@ -872,10 +877,36 @@ func mesh() -> ArrayMesh:
 	names.sort()
 	for n in names:
 		var st: SurfaceTool = _st[n]
-		st.commit(m)
+		if smooth_angles.has(n):
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, smooth_normals(st.commit_to_arrays(), smooth_angles[n]))
+		else:
+			st.commit(m)
 		m.surface_set_name(m.get_surface_count() - 1, n)
 		surface_names.append(n)
 	return m
+
+## Averages the normals of vertices that share a position and whose faces meet below `angle`
+## degrees (surface arrays of a triangle list). Sharper edges stay hard.
+static func smooth_normals(arrays: Array, angle: float) -> Array:
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var at := {}
+	for i in verts.size():
+		var key := Vector3i((verts[i] * 1000.0).round())
+		if not at.has(key):
+			at[key] = []
+		at[key].append(i)
+	var out := norms.duplicate()
+	var limit := cos(deg_to_rad(angle))
+	for key in at:
+		for i: int in at[key]:
+			var sum := Vector3.ZERO
+			for j: int in at[key]:
+				if norms[i].dot(norms[j]) >= limit:
+					sum += norms[j]
+			out[i] = sum.normalized() if sum.length() > 0.001 else norms[i]
+	arrays[Mesh.ARRAY_NORMAL] = out
+	return arrays
 
 ## Node ready to add: MeshInstance3D with the materials per surface name (missing names fall
 ## back to the first material); with collide=true, a StaticBody3D with box/cylinder shapes.

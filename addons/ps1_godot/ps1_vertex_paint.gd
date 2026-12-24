@@ -126,6 +126,46 @@ static func grime(node: Node, amount := 0.2, scale := 1.3, tint := Color(0.85, 0
 		var k := 1.0 - amount * h
 		return _mix(old, Color.WHITE.lerp(tint, amount * h) * k, Blend.MULTIPLY))
 
+## Broad patches of darker and lighter surface (world space, a few steps): breaks the sameness
+## of a tiled texture without grain. amount 0..1, scale = patch size in meters.
+static func mottle(node: Node, amount := 0.25, scale := 2.5, seed := 0, tint := Color(0.82, 0.84, 0.9)) -> int:
+	var noise := _value_noise(scale, seed)
+	return paint(node, func(p, _n, old):
+		var t := roundf(clampf(noise.get_noise_3dv(p) * 1.8, -1.0, 1.0) * 2.0) / 2.0
+		var c: Color = Color.WHITE.lerp(tint, maxf(-t, 0.0)) * (1.0 + amount * t)
+		return _mix(old, c, Blend.MULTIPLY))
+
+## Rising damp: `tint` from floor_y up to an uneven tide line around floor_y + height.
+## irregular 0..1 = how much the line wanders. Floors keep their own color.
+static func damp(node: Node, floor_y: float, height := 1.2, tint := Color(0.55, 0.6, 0.62), irregular := 0.7, scale := 1.6, seed := 5) -> int:
+	var noise := _value_noise(scale, seed)
+	return paint(node, func(p, n, old):
+		if n.y > 0.8 or p.y < floor_y - 0.05:
+			return old
+		var top := maxf(height * (1.0 + irregular * noise.get_noise_3d(p.x, 0.0, p.z) * 2.0), 0.05)
+		var t := clampf((p.y - floor_y) / top, 0.0, 1.0)
+		return _mix(old, tint.lerp(Color.WHITE, smoothstep(0.55, 1.0, t)), Blend.MULTIPLY))
+
+## Soot licked up the wall above flames: a tall oval of `tint` rising from each point.
+static func soot(node: Node, points: PackedVector3Array, radius := 0.9, tint := Color(0.3, 0.27, 0.27)) -> int:
+	return paint(node, func(p, _n, old):
+		var k := 0.0
+		for f in points:
+			var d: Vector3 = p - f
+			if d.y < -0.15 or d.y > radius * 3.0:
+				continue
+			var q := Vector2(d.x, d.z).length() / (radius * (0.55 + 0.3 * maxf(d.y, 0.0) / radius))
+			k = maxf(k, (1.0 - clampf(q, 0.0, 1.0)) * (1.0 - clampf(d.y / (radius * 3.0), 0.0, 1.0)))
+		return _mix(old, Color.WHITE.lerp(tint, clampf(k * 1.8, 0.0, 1.0)), Blend.MULTIPLY))
+
+static func _value_noise(scale: float, seed: int) -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.seed = seed
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = 1.0 / maxf(scale, 0.01)
+	n.fractal_type = FastNoiseLite.FRACTAL_NONE
+	return n
+
 ## Ambient occlusion by raycasting a hemisphere at every vertex against the physics world
 ## (geometry needs collision shapes). Darkens corners, floor/wall joints, under props.
 ## Coroutine (waits a physics frame). strength 0..1, radius in meters.

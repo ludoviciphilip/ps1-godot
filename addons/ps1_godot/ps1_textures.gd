@@ -375,71 +375,128 @@ static func _fill(img: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
 		for xx in range(x, x + w):
 			img.set_pixel(posmod(xx, s), posmod(yy, s), c)
 
-## A block with a worn light top/left edge, a shaded foot and two knocked-off corners.
-static func _block(img: Image, x: int, y: int, w: int, h: int, pal: Array, rng: RandomNumberGenerator, dim: bool) -> void:
-	var face: Color = pal[2] if dim else pal[1]
+## A painted stone block: face `pal[tone]`, a worn lit lip broken by chips, a shaded foot,
+## knocked-off corners and, on some blocks, damp or soot creeping in. `pal` goes from light (0)
+## to the joint color (4).
+static func _block(img: Image, x: int, y: int, w: int, h: int, pal: Array, rng: RandomNumberGenerator, tone: int) -> void:
+	var face: Color = pal[tone]
+	var lit: Color = pal[maxi(tone - 1, 0)]
+	var shade: Color = pal[mini(tone + 1, 3)]
 	_fill(img, x, y, w, h, face)
-	_fill(img, x + 1, y, w - 2, 2, pal[0] if not dim else pal[1])
-	_fill(img, x, y + 1, 1, h - 2, pal[0] if not dim else pal[1])
-	_fill(img, x + 1, y + h - 3, w - 1, 3, pal[2])
-	_fill(img, x + w - 1, y + 2, 1, h - 2, pal[2])
-	for c in 2:
-		var cx := x if rng.randf() < 0.5 else x + w - 4
+	_fill(img, x, y + h - 3, w, 3, shade)
+	_fill(img, x + w - 2, y + 2, 2, h - 2, shade)
+	# worn lip along the top and left edges, broken in places
+	var at := 1
+	while at < w - 3:
+		var run := rng.randi_range(5, 16)
+		if rng.randf() < 0.72:
+			_fill(img, x + at, y, mini(run, w - 2 - at), 1 + int(rng.randf() < 0.45), lit)
+		at += run + rng.randi_range(0, 3)
+	_fill(img, x, y + 2, 1, h - 6, lit)
+	# knocked-off corners and a bite out of an edge
+	for c in rng.randi_range(1, 3):
+		var cx := x if rng.randf() < 0.5 else x + w - 5
 		var cy := y if rng.randf() < 0.5 else y + h - 4
-		_fill(img, cx, cy, 4, 2, pal[3])
-		_fill(img, cx + (0 if cx == x else 2), cy + 2, 2, 2, pal[3])
-	# a broad patch of damp or wear
-	if rng.randf() < 0.6:
-		var pw := rng.randi_range(w / 4, w / 2)
-		var px := x + rng.randi_range(2, maxi(w - pw - 2, 3))
-		for i in 5:
-			_fill(img, px + absi(i - 2) * 2, y + h - 8 + i, maxi(pw - absi(i - 2) * 4, 2), 1, pal[2])
+		_fill(img, cx, cy, 5, 2, pal[4])
+		_fill(img, cx + (0 if cx == x else 2), cy + (2 if cy == y else -2), 3, 2, pal[4])
+	if rng.randf() < 0.5:
+		_fill(img, x + rng.randi_range(6, maxi(w - 12, 7)), y + h - 2, rng.randi_range(3, 8), 2, pal[4])
+	# damp rising from the foot or soot hanging from the top: one broad ragged patch
+	if rng.randf() < 0.55:
+		var from_top := rng.randf() < 0.45
+		var pw := rng.randi_range(w / 3, w * 3 / 4)
+		var px := x + rng.randi_range(1, maxi(w - pw - 1, 2))
+		var deep := rng.randi_range(h / 4, h * 2 / 3)
+		for i in deep:
+			var k := 1.0 - float(i) / deep
+			var run := maxi(int(pw * sqrt(k)) + rng.randi_range(-3, 1), 1)
+			var row := y + i if from_top else y + h - 1 - i
+			_fill(img, px + (pw - run) / 2 + (i / 5) % 3, row, run, 1, shade)
 
-## Cool blue-grey crypt ashlar, 128 px: three courses of big blocks, painted bevels.
-static func crypt_stone(seed_ := 5, base := Color(0.34, 0.35, 0.39)) -> ImageTexture:
+static func _masonry(seed_: int, base: Color, courses: Array, min_w: int, max_w: int, joint: int, cracks: float) -> ImageTexture:
 	var img := _img(128)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
-	var pal := [base * 1.28, base, base * 0.74, base * 0.36]
-	img.fill(pal[3])
+	var pal := [base * 1.42, base * 1.06, base * 0.8, base * 0.58, base * 0.3]
+	img.fill(pal[4])
 	var y := 0
-	for h: int in [44, 40, 44]:
-		var x := rng.randi_range(0, 40)
+	var last := -1
+	for h: int in courses:
+		var x := rng.randi_range(0, 60)
 		var left := 128
 		while left > 0:
-			var w := mini(rng.randi_range(46, 66), left)
-			if left - w < 30:
+			var w := mini(rng.randi_range(min_w, max_w), left)
+			if left - w < min_w * 2 / 3:
 				w = left
-			_block(img, x, y, w - 2, h - 3, pal, rng, rng.randf() < 0.3)
+			# neighbors never share a tone: big light and dark blocks, not one grey wall
+			var roll := rng.randf()
+			var tone := 1 if roll < 0.4 else (2 if roll < 0.75 else 3)
+			if tone == last:
+				tone = 1 + (tone % 3)
+			last = tone
+			var sag := rng.randi_range(0, 2)
+			_block(img, x, y + sag, w - joint, h - joint - sag, pal, rng, tone)
+			if rng.randf() < cracks:
+				var cx := x + rng.randi_range(6, maxi(w - 8, 7))
+				for i in h - joint:
+					cx += rng.randi_range(-1, 1)
+					_fill(img, cx, y + i, 1, 1, pal[4])
 			x += w
 			left -= w
 		y += h
 	return ImageTexture.create_from_image(img)
 
-## Crypt paving, 128 px: irregular flagstones, dark joints, a few cracked slabs.
+## Cool blue-grey crypt ashlar, 128 px: uneven courses of blocks in clearly different values,
+## worn lips, broken corners, painted damp and soot. No grain.
+static func crypt_stone(seed_ := 5, base := Color(0.34, 0.35, 0.39)) -> ImageTexture:
+	return _masonry(seed_, base, [36, 28, 34, 30], 30, 58, 3, 0.16)
+
+## Crypt paving, 128 px: irregular flagstones of different values, broken and cracked.
 static func crypt_floor(seed_ := 11, base := Color(0.3, 0.31, 0.34)) -> ImageTexture:
+	return _masonry(seed_, base, [34, 26, 38, 30], 22, 46, 2, 0.4)
+
+## Painted robe for carved figures, 128 px, mapped on the front of PS1Crypt.faceless_figure()
+## (top of the image = top of the head): deep vertical folds with a lit ridge, shadow under the
+## chin, mantle and hands, grime climbing from the hem. The face area stays blank.
+static func robe_stone(base := Color(0.5, 0.49, 0.5), seed_ := 23) -> ImageTexture:
 	var img := _img(128)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
-	var pal := [base * 1.3, base, base * 0.76, base * 0.42]
-	img.fill(pal[3])
-	var y := 0
-	for h: int in [34, 26, 38, 30]:
-		var x := rng.randi_range(0, 60)
-		var left := 128
-		while left > 0:
-			var w := mini(rng.randi_range(26, 52), left)
-			if left - w < 22:
-				w = left
-			_block(img, x, y, w - 2, h - 2, pal, rng, rng.randf() < 0.35)
-			if rng.randf() < 0.3:
-				var cx := x + rng.randi_range(6, maxi(w - 8, 7))
-				for i in h - 2:
-					cx += rng.randi_range(-1, 1)
-					_fill(img, cx, y + i, 1, 1, pal[3])
-			x += w
-			left -= w
-		y += h
+	var pal := [base * 1.25, base, base * 0.76, base * 0.54, base * 0.36]
+	img.fill(pal[1])
+	# x 64 = middle of the figure; y 0 = top, 127 = feet
+	for f: Array in [[34, 52, 5], [48, 66, 4], [62, 74, 7], [78, 60, 5], [92, 50, 6]]:
+		var fx: int = f[0]
+		var top: int = f[1]
+		var fw: int = f[2]
+		for y in range(top, 128):
+			var t := float(y - top) / (127 - top)
+			var w := maxi(int(roundf(fw * (0.25 + 0.75 * t))), 1)
+			var x := fx + int(roundf((fx - 64) * 0.22 * t))
+			_fill(img, x, y, w, 1, pal[3] if t > 0.12 else pal[2])
+			_fill(img, x - maxi(w / 2, 1), y, maxi(w / 2, 1), 1, pal[0])
+			_fill(img, x + w, y, 2, 1, pal[2])
+	# mantle edge across the chest and its shadow
+	for x in range(26, 103):
+		var y := 44 - int(absf(x - 64) * 0.18)
+		_fill(img, x, y, 1, 2, pal[0])
+		_fill(img, x, y + 2, 1, 4, pal[3])
+	# shadow under the chin and under the joined hands
+	_fill(img, 48, 27, 32, 3, pal[3])
+	_fill(img, 54, 30, 20, 2, pal[2])
+	for i in 9:
+		_fill(img, 46 + i * 2, 56 + i, maxi(36 - i * 4, 2), 1, pal[3])
+	# grime climbing from the hem, ragged
+	for x in range(0, 128, 3):
+		var h := 8 + rng.randi_range(0, 14)
+		_fill(img, x, 128 - h, 3, h, pal[3])
+		_fill(img, x, 128 - h / 2, 3, h / 2, pal[4])
+	# runs of old water from the shoulders
+	for i in 6:
+		var x := rng.randi_range(22, 104)
+		if x > 46 and x < 80:
+			continue
+		_fill(img, x, rng.randi_range(36, 60), 2, rng.randi_range(18, 40), pal[2])
 	return ImageTexture.create_from_image(img)
 
 ## Smooth dressed stone for effigies and mouldings, 64 px: long vertical chisel planes.

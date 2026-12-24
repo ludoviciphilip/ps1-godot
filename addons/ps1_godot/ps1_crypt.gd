@@ -22,6 +22,10 @@ extends PS1Gothic
 const EFFIGY_VARIANTS := 3
 const EFFIGY_STATES := ["whole", "cracked", "fallen"]
 
+func _init() -> void:
+	# carved figures, roots and wrapped bodies are organic: no facets on their gentle turns
+	smooth_angles = {effigy = 62.0, bark = 75.0, shroud = 50.0}
+
 func _use(name_: String) -> String:
 	var prev := _cur
 	_cur = name_
@@ -44,15 +48,20 @@ func _face(normal: Vector3, a: Vector3, b: Vector3, c: Vector3, d: Vector3, sub 
 func _tri_face(normal: Vector3, a: Vector3, b: Vector3, c: Vector3) -> void:
 	tri_away((a + b + c) / 3.0 - normal, a, b, c)
 
-## A carved line: a dark cut with a thinner lit core ("dark" + the current surface).
+## A carved line on a face looking +Z: the shadowed wall of the cut, the lit lower lip
+## ("rib") and a thin core deep inside (the current surface).
 func _groove(pts: PackedVector3Array, width: float) -> void:
-	var prev := _use("dark")
-	ribbon(pts, width * 2.3)
+	var at := func(off: Vector3) -> PackedVector3Array:
+		var out := PackedVector3Array()
+		for p in pts:
+			out.append(p + off)
+		return out
+	var prev := _use("rib")
+	ribbon(at.call(Vector3(width * 0.95, -width * 0.7, 0.002)), width * 1.1)
+	_cur = "dark"
+	ribbon(at.call(Vector3(-width * 0.25, width * 0.18, 0.007)), width * 2.1)
 	_cur = prev
-	var up := PackedVector3Array()
-	for p in pts:
-		up.append(p + Vector3(0, 0, 0.006))
-	ribbon(up, width * 0.8)
+	ribbon(at.call(Vector3(width * 0.3, -width * 0.2, 0.012)), width * 0.42)
 
 ## A flat strip along `pts`, `width` wide, facing `normal` (grooves, cracks, wraps).
 func ribbon(pts: PackedVector3Array, width: float, normal := Vector3(0, 0, 1)) -> PS1Crypt:
@@ -238,13 +247,33 @@ func floor_grate(center: Vector3, size := Vector2(1.6, 1.6), depth := 0.55, seed
 		_face(Vector3(0, 0, -s), y + Vector3(-hx, 0, s * hz), y + Vector3(hx, 0, s * hz), center + Vector3(hx, 0, s * hz), center + Vector3(-hx, 0, s * hz))
 	bones(y, minf(hx, hz) * 0.8, 9, seed_)
 	_cur = "iron"
+	# a heavy frame, a square grid of thick bars woven at one level and a rivet on every node:
+	# forged iron, not wooden slats
+	var frame := 0.15
 	for s: float in [-1.0, 1.0]:
-		box(center + Vector3(s * (hx - 0.06), -0.04, 0), Vector3(0.12, 0.09, size.y), 0.0, false, false)
-		box(center + Vector3(0, -0.04, s * (hz - 0.06)), Vector3(size.x - 0.24, 0.09, 0.12), 0.0, false, false)
-	for i in range(1, 5):
-		box(center + Vector3(-hx + size.x * i / 5.0, -0.035, 0), Vector3(0.055, 0.07, size.y - 0.24), 0.0, false, false)
-	for i in range(1, 3):
-		box(center + Vector3(0, -0.075, -hz + size.y * i / 3.0), Vector3(size.x - 0.24, 0.05, 0.055), 0.0, false, false)
+		box(center + Vector3(s * (hx - frame * 0.5), -0.045, 0), Vector3(frame, 0.1, size.y), 0.0, false, false)
+		box(center + Vector3(0, -0.045, s * (hz - frame * 0.5)), Vector3(size.x - frame * 2.0, 0.1, frame), 0.0, false, false)
+	var nx := maxi(int(round((size.x - frame * 2.0) / 0.3)), 2)
+	var nz := maxi(int(round((size.y - frame * 2.0) / 0.3)), 2)
+	var ix := (size.x - frame * 2.0) / nx
+	var iz := (size.y - frame * 2.0) / nz
+	for i in range(1, nx):
+		box(center + Vector3(-hx + frame + ix * i, -0.043, 0), Vector3(0.07, 0.08, size.y - frame * 2.0), 0.0, false, false)
+	for j in range(1, nz):
+		box(center + Vector3(0, -0.047, -hz + frame + iz * j), Vector3(size.x - frame * 2.0, 0.08, 0.07), 0.0, false, false)
+	var studs: Array[Vector3] = []
+	for i in range(1, nx):
+		for j in range(1, nz):
+			studs.append(Vector3(-hx + frame + ix * i, 0, -hz + frame + iz * j))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 0.0, 1.0]:
+			studs.append(Vector3(sx * (hx - frame * 0.5), 0, sz * (hz - frame * 0.5)))
+	for p in studs:
+		var top := center + p + Vector3(0, 0.009, 0)
+		var q := [center + p + Vector3(-0.055, -0.002, 0), center + p + Vector3(0, -0.002, 0.055),
+			center + p + Vector3(0.055, -0.002, 0), center + p + Vector3(0, -0.002, -0.055)]
+		for e in 4:
+			tri_away(center + p + Vector3(0, -0.2, 0), q[e], q[(e + 1) % 4], top)
 	_cur = prev
 	_col(center + Vector3(0, -0.08, 0), Vector3(size.x, 0.16, size.y))
 	return self
@@ -323,7 +352,7 @@ func burial_niche(base: Vector3, width := 2.2, height := 3.0, depth := 0.8, rot_
 		seed_ := 1, occupied := -1) -> PS1Crypt:
 	var old := _place(base, rot_y)
 	var hw := width * 0.5
-	var jamb := 0.22
+	var jamb := 0.16
 	var sill := 0.3
 	var lintel := 0.3
 	for s: float in [-1.0, 1.0]:
@@ -352,15 +381,15 @@ func burial_niche(base: Vector3, width := 2.2, height := 3.0, depth := 0.8, rot_
 		var y := sill + gap * i
 		var turn := 0.0 if rng.randf() < 0.5 else PI
 		var keep := xform
-		xform = keep * Transform3D(Basis.from_scale(Vector3(1, 1.35, 1.1)), Vector3(rng.randf_range(-0.05, 0.05), y, -depth * 0.3))
-		shrouded_body(Vector3.ZERO, minf(width - jamb * 2.0 - 0.08, 1.85), turn, seed_ * 7 + i)
+		xform = keep * Transform3D(Basis.from_scale(Vector3(1, clampf((gap - 0.2) / 0.32, 1.1, 1.8), 1.35)), Vector3(rng.randf_range(-0.02, 0.02), y, -depth * 0.46))
+		shrouded_body(Vector3.ZERO, minf(width - jamb * 2.0 - 0.02, 1.9), turn, seed_ * 7 + i)
 		xform = keep
 	_col(Vector3(0, height * 0.5, -depth * 0.5), Vector3(width, height, depth))
 	xform = old
 	return self
 
 ## A faceless robed figure in high relief with joined hands, facing +Z, flat back at base.z,
-## feet at base.y. About 150 triangles ("effigy" surface). Variants: 0 = deep hood,
+## feet at base.y, smooth shaded. About 240 triangles ("effigy" surface). Variants: 0 = deep hood,
 ## 1 = long veil, head bowed, arms crossed low; 2 = broad mantle and a tall blank cap.
 func faceless_figure(base: Vector3, height := 2.4, variant := 0) -> PS1Crypt:
 	var old := _place(base, 0.0)
@@ -369,20 +398,28 @@ func faceless_figure(base: Vector3, height := 2.4, variant := 0) -> PS1Crypt:
 	var v := posmod(variant, EFFIGY_VARIANTS)
 	var shoulder: float = [0.36, 0.33, 0.45][v]
 	var hem: float = [0.32, 0.37, 0.4][v]
+	# front projection for the painted robe: the whole figure is one picture
+	var frame := xform.affine_inverse()
+	_uv_fn = func(p: Vector3, _n: Vector3) -> Vector2:
+		var q := frame * p
+		return Vector2(clampf(q.x / (1.15 * k) + 0.5, 0.01, 0.99), clampf(1.0 - q.y / (2.45 * k), 0.01, 0.99))
 	# y, half width, depth
-	var prof := [Vector3(0.0, hem, 0.17), Vector3(0.12, hem * 0.86, 0.2), Vector3(0.95, 0.23, 0.2),
-		Vector3(1.38, 0.25, 0.22), Vector3(1.76, shoulder, 0.22), Vector3(1.9, shoulder * 0.55, 0.13)]
+	var prof := [Vector3(0.0, hem, 0.17), Vector3(0.14, hem * 0.9, 0.2), Vector3(0.55, hem * 0.74, 0.2),
+		Vector3(0.98, 0.23, 0.2), Vector3(1.38, 0.25, 0.22), Vector3(1.62, shoulder * 0.9, 0.23),
+		Vector3(1.78, shoulder, 0.21), Vector3(1.9, shoulder * 0.55, 0.13)]
 	var rings := []
 	for p: Vector3 in prof:
 		var w := p.y * k
 		var d := p.z * k
 		var y := p.x * k
-		# the middle points pull in and out to carve two robe folds
-		rings.append([Vector3(-w, y, 0), Vector3(-w * 0.55, y, d), Vector3(0, y, d * (0.68 if p.x < 1.2 else 1.05)),
-			Vector3(w * 0.55, y, d), Vector3(w, y, 0)])
+		# alternate points pull in and out: robe folds, deepest below the waist
+		var fold := 0.3 if p.x < 1.2 else 0.04
+		rings.append([Vector3(-w, y, 0), Vector3(-w * 0.82, y, d * 0.72), Vector3(-w * 0.55, y, d * 1.08),
+			Vector3(-w * 0.26, y, d * (1.0 - fold)), Vector3(0, y, d * 1.08), Vector3(w * 0.26, y, d * (1.0 - fold)),
+			Vector3(w * 0.55, y, d * 1.08), Vector3(w * 0.82, y, d * 0.72), Vector3(w, y, 0)])
 	for i in rings.size() - 1:
 		var axis := Vector3(0, (prof[i].x + prof[i + 1].x) * 0.5 * k, -0.1)
-		for s in 4:
+		for s in 8:
 			quad_away(axis, rings[i][s], rings[i][s + 1], rings[i + 1][s + 1], rings[i + 1][s])
 	# head: hood / veil / cap around a smooth blank face
 	var bow := 0.07 * k if v == 1 else 0.0
@@ -417,8 +454,8 @@ func faceless_figure(base: Vector3, height := 2.4, variant := 0) -> PS1Crypt:
 	for s: float in [-1.0, 1.0]:
 		var sh := Vector3(s * (shoulder - 0.05), 1.7, 0.11) * k
 		var elbow := Vector3(s * (shoulder + 0.02), 1.22 if v != 1 else 1.16, 0.19) * k
-		limb(sh, elbow, 0.085 * k, 0.095 * k, 4)
-		limb(elbow, hands + Vector3(s * 0.07, -0.05, -0.04) * k, 0.095 * k, 0.05 * k, 4)
+		limb(sh, elbow, 0.085 * k, 0.1 * k, 6)
+		limb(elbow, hands + Vector3(s * 0.07, -0.05, -0.04) * k, 0.1 * k, 0.05 * k, 6)
 	# hands: palms together, fingers up (variant 1: crossed, fingers out)
 	var tip := hands + (Vector3(0, 0.2, 0.02) if v != 1 else Vector3(0, 0.07, 0.04)) * k
 	var hl := hands + Vector3(-0.085, -0.07, -0.02) * k
@@ -428,12 +465,11 @@ func faceless_figure(base: Vector3, height := 2.4, variant := 0) -> PS1Crypt:
 	_tri_face(Vector3(1, 0.2, 0.5), hf, hr, tip)
 	_tri_face(Vector3(0, -1, 0.3), hl, hr, hf)
 	_tri_face(Vector3(0, 0, -1), hr, hl, tip)
-	# painted shadow, as the PS1 did it: two deep folds and a little under the hands
-	# (none near the head: any dark spot there reads as a face)
+	_uv_fn = Callable()
+	# painted contact shadow under the hands (the folds are in the robe texture; nothing near
+	# the head: any dark spot there reads as a face)
 	_cur = "shade"
-	for x: float in [-0.085, 0.11]:
-		_tri_face(Vector3(0, 0, 1), Vector3(x - 0.045, 0.02, 0.212) * k, Vector3(x + 0.045, 0.02, 0.212) * k, Vector3(x * 0.6, 1.08, 0.236) * k)
-	_tri_face(Vector3(0, 0, 1), Vector3(-0.14, hands.y / k - 0.14, 0.244) * k, Vector3(0.14, hands.y / k - 0.14, 0.244) * k, Vector3(0, hands.y / k - 0.24, 0.242) * k)
+	_tri_face(Vector3(0, 0, 1), Vector3(-0.14 * k, hands.y - 0.13 * k, 0.25 * k), Vector3(0.14 * k, hands.y - 0.13 * k, 0.25 * k), Vector3(0, hands.y - 0.25 * k, 0.248 * k))
 	_cur = prev
 	xform = old
 	return self
@@ -785,3 +821,25 @@ func candle_bracket(pos: Vector3, out: Vector3) -> PackedVector3Array:
 		tips.append(p + Vector3(0, h + 0.01, 0))
 	_cur = prev
 	return tips
+
+## A burning torch in an iron arm on a wall: `pos` = the cup, `out` = away from the wall (the
+## wall is 0.35 m behind). The wrapped head leans outward. Surfaces "iron", "bark" (the haft)
+## and "dark" (the charred wrapping). Returns where the flame sits.
+func wall_torch(pos: Vector3, out: Vector3) -> Vector3:
+	out = Vector3(out.x, 0, out.z).normalized()
+	var yaw := atan2(out.x, out.z)
+	var prev := _use("iron")
+	var wall := pos - out * 0.35
+	box(wall + Vector3(0, -0.2, 0), Vector3(0.16, 0.56, 0.08), yaw, true, false)
+	limb(wall + Vector3(0, -0.34, 0), pos + Vector3(0, -0.1, 0), 0.032, 0.032, 4)
+	limb(wall + Vector3(0, -0.02, 0), pos + Vector3(0, -0.06, 0), 0.026, 0.026, 4)
+	prism(pos + Vector3(0, -0.1, 0), 0.085, 0.07, 6, true, false)
+	var foot := pos - out * 0.1 + Vector3(0, -0.42, 0)
+	var head := pos + out * 0.08 + Vector3(0, 0.22, 0)
+	_cur = "bark"
+	limb(foot, head, 0.035, 0.05, 5)
+	_cur = "dark"
+	limb(head - Vector3(0, 0.06, 0), head + out * 0.03 + Vector3(0, 0.13, 0), 0.085, 0.07, 6)
+	_cur = prev
+	return head + out * 0.02 + Vector3(0, 0.12, 0)
+

@@ -25,6 +25,15 @@ signal baked(from_cache: bool)
 @export var gradient_height := 3.0
 ## Per-vertex dirt variation (0 = off).
 @export_range(0.0, 1.0) var grime := 0.0
+## Broad darker/lighter patches (PS1VertexPaint.mottle), 0 = off, and their size in meters.
+@export_range(0.0, 1.0) var mottle := 0.0
+@export var mottle_scale := 2.5
+## Rising damp on walls up to about this height above the node (0 = off) and its color.
+@export var damp_height := 0.0
+@export var damp_tint := Color(0.55, 0.6, 0.62)
+## Flames that have blackened the wall above them (world positions).
+@export var soot_points := PackedVector3Array()
+@export var soot_radius := 0.9
 @export_group("")
 
 var is_baked := false
@@ -58,7 +67,11 @@ func resolved_cache_path() -> String:
 	return "res://ps1_bake_cache/%s_%s.res" % [scene_file.get_file().get_basename() if scene_file else "scene", name]
 
 func _paint_signature() -> String:
-	return "|paint:%s|%s|%s|%s|%s|%s" % [ao_strength, ao_radius, ao_tint, gradient_bottom, gradient_height, grime]
+	var s := "|paint:%s|%s|%s|%s|%s|%s" % [ao_strength, ao_radius, ao_tint, gradient_bottom, gradient_height, grime]
+	# only when used, so existing bake caches stay valid
+	if mottle > 0.0 or damp_height > 0.0 or not soot_points.is_empty():
+		s += "|%s|%s|%s|%s|%s|%s" % [mottle, mottle_scale, damp_height, damp_tint, soot_points, soot_radius]
+	return s
 
 ## Vertex paint applied right before baking (so it's part of the cache, not of the scene file).
 func _paint() -> void:
@@ -66,5 +79,11 @@ func _paint() -> void:
 		PS1VertexPaint.gradient(self, gradient_bottom, Color.WHITE, global_position.y, global_position.y + gradient_height)
 	if grime > 0.0:
 		PS1VertexPaint.grime(self, grime)
+	if mottle > 0.0:
+		PS1VertexPaint.mottle(self, mottle, mottle_scale)
+	if damp_height > 0.0:
+		PS1VertexPaint.damp(self, global_position.y, damp_height, damp_tint)
+	if not soot_points.is_empty():
+		PS1VertexPaint.soot(self, soot_points, soot_radius)
 	if ao_strength > 0.0:
 		await PS1VertexPaint.ambient_occlusion(self, ao_radius, ao_strength, 12, ao_tint)

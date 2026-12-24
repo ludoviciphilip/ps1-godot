@@ -60,6 +60,7 @@ func _ready() -> void:
 	_test_crypt_textures()
 	await _test_light_shaft()
 	await _test_rim()
+	_test_crypt_paint()
 	print("RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(1 if _fails else 0)
 
@@ -1388,7 +1389,7 @@ func _test_crypt() -> void:
 		var f := PS1Crypt.new().faceless_figure(Vector3.ZERO, 2.4, v)
 		var n := _tris(f)
 		var bb := f.mesh().get_aabb()
-		check(n >= 100 and n <= 180, "crypt: effigy %d within budget (%d tris)" % [v, n])
+		check(n >= 100 and n <= 260, "crypt: effigy %d within budget (%d tris)" % [v, n])
 		check(bb.position.z > -0.01 and absf(bb.end.y - 2.4) < 0.25, "crypt: effigy %d flat-backed, height %.2f" % [v, bb.end.y])
 		for st in PS1Crypt.EFFIGY_STATES:
 			var s := PS1Crypt.new().effigy_slab(Vector3.ZERO, 0.0, v, st)
@@ -1461,7 +1462,7 @@ func _test_crypt_solids() -> void:
 func _test_crypt_textures() -> void:
 	var all := {stone = PS1Textures.crypt_stone(), floor_ = PS1Textures.crypt_floor(), carved = PS1Textures.carved_stone(),
 		shroud = PS1Textures.shroud(), bark = PS1Textures.root_bark(), ash = PS1Textures.grave_ash(), bone = PS1Textures.bone(),
-		door = PS1Textures.door_wood(), iron = PS1Textures.rusty_iron(), wax = PS1Textures.wax()}
+		door = PS1Textures.door_wood(), robe = PS1Textures.robe_stone(), iron = PS1Textures.rusty_iron(), wax = PS1Textures.wax()}
 	for k in all:
 		var img: Image = all[k].get_image()
 		var seen := {}
@@ -1525,3 +1526,63 @@ func _test_rim() -> void:
 	for mode in PS1Convert.SHADERS:
 		var names: Array = (PS1Convert.SHADERS[mode] as Shader).get_shader_uniform_list().map(func(u): return u.name)
 		check("albedo_tex" in names, "rim: %s shader still compiles" % mode)
+
+func _test_crypt_paint() -> void:
+	print("crypt: smoothing, torch and painted weathering")
+	var flat := PS1Crypt.new()
+	flat.smooth_angles = {}
+	flat.faceless_figure(Vector3.ZERO, 2.4, 0)
+	var soft := PS1Crypt.new()
+	soft.faceless_figure(Vector3.ZERO, 2.4, 0)
+	var soft_mesh := soft.mesh()
+	var flat_mesh := flat.mesh()
+	var i := soft.surface_names.find("effigy")
+	var count := func(m: ArrayMesh) -> int:
+		var seen := {}
+		for n in m.surface_get_arrays(i)[Mesh.ARRAY_NORMAL]:
+			seen[Vector3i((n * 100.0).round())] = true
+		return seen.size()
+	check(count.call(soft_mesh) != count.call(flat_mesh) and soft_mesh.get_surface_count() == flat_mesh.get_surface_count(), "crypt: figures are smooth shaded")
+	var inside := true
+	for uv in soft_mesh.surface_get_arrays(i)[Mesh.ARRAY_TEX_UV]:
+		inside = inside and uv.x >= 0.0 and uv.x <= 1.0 and uv.y >= 0.0 and uv.y <= 1.0
+	check(inside, "crypt: the robe picture maps once over the figure")
+	var torch := PS1Crypt.new()
+	var tip := torch.wall_torch(Vector3(0, 2, 0), Vector3(0, 0, 1))
+	torch.mesh()
+	check(tip.y > 2.2 and tip.z > 0.0 and torch.surface_names.size() == 3, "crypt: wall torch gives its flame point")
+	var root := Node3D.new()
+	add_child(root)
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(6, 6)
+	q.subdivide_width = 11
+	q.subdivide_depth = 11
+	q.material = PS1.make(null)
+	mi.mesh = q
+	mi.position.y = 3.0
+	root.add_child(mi)
+	var at := func(x: float, y: float) -> float:
+		var arr := mi.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var best := 0
+		for k in verts.size():
+			if (mi.global_transform * verts[k]).distance_to(Vector3(x, y, 0)) < (mi.global_transform * verts[best]).distance_to(Vector3(x, y, 0)):
+				best = k
+		return (arr[Mesh.ARRAY_COLOR][best] as Color).get_luminance()
+	PS1VertexPaint.damp(root, 0.0, 1.5)
+	check(at.call(0.0, 0.0) < 0.75 and at.call(0.0, 5.0) > 0.98, "paint: damp stays at the foot of the wall")
+	PS1VertexPaint.clear(root)
+	PS1VertexPaint.soot(root, PackedVector3Array([Vector3(0, 2, 0)]), 1.0)
+	check(at.call(0.0, 2.6) < 0.7 and at.call(0.0, 0.5) > 0.98 and at.call(2.8, 2.6) > 0.98, "paint: soot only above the flame")
+	PS1VertexPaint.clear(root)
+	PS1VertexPaint.mottle(root, 0.3, 1.5)
+	var lo := 9.0
+	var hi := 0.0
+	for x in range(-3, 4):
+		for y in 7:
+			lo = minf(lo, at.call(float(x), float(y)))
+			hi = maxf(hi, at.call(float(x), float(y)))
+	check(hi - lo > 0.1, "paint: mottle makes broad patches (%.2f..%.2f)" % [lo, hi])
+	root.free()
+
