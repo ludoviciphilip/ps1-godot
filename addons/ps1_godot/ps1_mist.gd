@@ -60,6 +60,7 @@ func _rebuild() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var dz := 0.0 if layers == 1 else lerpf(-size.z * 0.5, size.z * 0.5, float(i) / (layers - 1))
 		mi.position = Vector3(0, y, dz)
+		mi.set_meta("ps1_no_audit", true)   # you walk through mist: PS1Audit must not call it a hole
 		add_child(mi)
 		_built.append(mi)
 	if motes:
