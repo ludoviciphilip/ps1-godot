@@ -424,7 +424,7 @@ g.roots(Vector3(-6, 7, -12), Vector3.RIGHT, 4.0)
 g.ash_drift(Vector3(-6, 0, -14), 3.0, 0.9, 0.35, PI / 2.0)
 g.pointed_door(Vector3(0, 0, -27.8), 3.2, 2.8)
 add_child(g.build({stone = stone, rib = rib, effigy = effigy, shroud = shroud, dark = dark,
-    bone = bone, iron = iron, bark = bark, ash = ash, door = door, groove = groove,
+    shade = shade, bone = bone, iron = iron, bark = bark, ash = ash, door = door, groove = groove,
     glow = glow, wax = wax}))
 
 var beam := PS1LightShaft.new()          # visible beam + motes; add your own light

@@ -10,7 +10,7 @@
 ##   add_child(g.build(materials))
 ##
 ## Pieces draw their frame in the current surface and their details in fixed surface names
-## ("rib", "effigy", "shroud", "dark", "bone", "iron", "bark", "ash", "door", "groove", "glow",
+## ("rib", "effigy", "shade" (painted shadow and cracks), "shroud", "dark", "bone", "iron", "bark", "ash", "door", "groove", "glow",
 ## "wax"), so one materials dictionary dresses the whole crypt. Textures for each are in
 ## PS1Textures (crypt_stone, crypt_floor, carved_stone, shroud, root_bark, grave_ash, bone,
 ## door_wood, rusty_iron, wax).
@@ -43,6 +43,16 @@ func _face(normal: Vector3, a: Vector3, b: Vector3, c: Vector3, d: Vector3, sub 
 
 func _tri_face(normal: Vector3, a: Vector3, b: Vector3, c: Vector3) -> void:
 	tri_away((a + b + c) / 3.0 - normal, a, b, c)
+
+## A carved line: a dark cut with a thinner lit core ("dark" + the current surface).
+func _groove(pts: PackedVector3Array, width: float) -> void:
+	var prev := _use("dark")
+	ribbon(pts, width * 2.3)
+	_cur = prev
+	var up := PackedVector3Array()
+	for p in pts:
+		up.append(p + Vector3(0, 0, 0.006))
+	ribbon(up, width * 0.8)
 
 ## A flat strip along `pts`, `width` wide, facing `normal` (grooves, cracks, wraps).
 func ribbon(pts: PackedVector3Array, width: float, normal := Vector3(0, 0, 1)) -> PS1Crypt:
@@ -323,7 +333,14 @@ func burial_niche(base: Vector3, width := 2.2, height := 3.0, depth := 0.8, rot_
 	var gap := (height - sill - lintel) / tiers
 	for i in range(1, tiers):
 		box(Vector3(0, sill + gap * i - 0.06, -depth * 0.5 - 0.03), Vector3(width - jamb * 2.0, 0.12, depth - 0.06), 0.0, true, false)
-	var prev := _use("dark")
+	# worn light edges on jambs, lintel and shelf fronts
+	var prev := _use("rib")
+	for s: float in [-1.0, 1.0]:
+		box(Vector3(s * (hw - jamb + 0.03), height * 0.5, 0.02), Vector3(0.07, height - 0.1, 0.05), 0.0, false, false)
+	box(Vector3(0, height - lintel + 0.04, 0.03), Vector3(width - 0.1, 0.1, 0.07), 0.0, true, false)
+	for i in tiers:
+		box(Vector3(0, sill + gap * i - 0.03, -0.035), Vector3(width - jamb * 2.0, 0.06, 0.06), 0.0, true, false)
+	_cur = "dark"
 	_face(Vector3(0, 0, 1), Vector3(-hw + jamb, sill, -depth + 0.02), Vector3(hw - jamb, sill, -depth + 0.02),
 		Vector3(hw - jamb, height - lintel, -depth + 0.02), Vector3(-hw + jamb, height - lintel, -depth + 0.02), true)
 	_cur = prev
@@ -333,8 +350,11 @@ func burial_niche(base: Vector3, width := 2.2, height := 3.0, depth := 0.8, rot_
 		if occupied >= 0 and not (occupied & (1 << i)):
 			continue
 		var y := sill + gap * i
-		shrouded_body(Vector3(rng.randf_range(-0.05, 0.05), y, -depth * 0.42),
-			minf(width - jamb * 2.0 - 0.12, 1.85), 0.0 if rng.randf() < 0.5 else PI, seed_ * 7 + i)
+		var turn := 0.0 if rng.randf() < 0.5 else PI
+		var keep := xform
+		xform = keep * Transform3D(Basis.from_scale(Vector3(1, 1.35, 1.1)), Vector3(rng.randf_range(-0.05, 0.05), y, -depth * 0.3))
+		shrouded_body(Vector3.ZERO, minf(width - jamb * 2.0 - 0.08, 1.85), turn, seed_ * 7 + i)
+		xform = keep
 	_col(Vector3(0, height * 0.5, -depth * 0.5), Vector3(width, height, depth))
 	xform = old
 	return self
@@ -384,12 +404,14 @@ func faceless_figure(base: Vector3, height := 2.4, variant := 0) -> PS1Crypt:
 	var hood := [head + Vector3(-wide * 1.1, drop, -0.08) * k, head + Vector3(-wide, 0.05, 0.07) * k,
 		head + Vector3(-wide * 0.55, 0.19, 0.1) * k, top, head + Vector3(wide * 0.55, 0.19, 0.1) * k,
 		head + Vector3(wide, 0.05, 0.07) * k, head + Vector3(wide * 1.1, drop, -0.08) * k]
-	var back := Vector3(0, hy, 0.0)
 	for i in hood.size() - 1:
 		var a: Vector3 = hood[i]
 		var b: Vector3 = hood[i + 1]
 		quad_away(head + Vector3(0, -0.1, -0.05), a, b, Vector3(b.x, b.y, 0), Vector3(a.x, a.y, 0))
-		_tri_face(Vector3(0, 0, 1), a, b, back + Vector3(0, 0, 0.1 * k + bow))
+	# the hood's lining closes the gap between its rim and the face (no holes that read as eyes)
+	for t: Array in [[hood[0], hood[1], chin], [hood[1], cl, chin], [hood[1], hood[2], cl], [hood[2], brow, cl], [hood[2], top, brow],
+			[hood[6], hood[5], chin], [hood[5], cr, chin], [hood[5], hood[4], cr], [hood[4], brow, cr], [hood[4], top, brow]]:
+		_tri_face(Vector3(0, 0, 1), t[0], t[1], t[2])
 	# arms from the shoulders to the elbows to the joined hands
 	var hands := Vector3(0, [1.52, 1.34, 1.55][v], [0.34, 0.31, 0.35][v]) * k
 	for s: float in [-1.0, 1.0]:
@@ -406,6 +428,12 @@ func faceless_figure(base: Vector3, height := 2.4, variant := 0) -> PS1Crypt:
 	_tri_face(Vector3(1, 0.2, 0.5), hf, hr, tip)
 	_tri_face(Vector3(0, -1, 0.3), hl, hr, hf)
 	_tri_face(Vector3(0, 0, -1), hr, hl, tip)
+	# painted shadow, as the PS1 did it: two deep folds and a little under the hands
+	# (none near the head: any dark spot there reads as a face)
+	_cur = "shade"
+	for x: float in [-0.085, 0.11]:
+		_tri_face(Vector3(0, 0, 1), Vector3(x - 0.045, 0.02, 0.212) * k, Vector3(x + 0.045, 0.02, 0.212) * k, Vector3(x * 0.6, 1.08, 0.236) * k)
+	_tri_face(Vector3(0, 0, 1), Vector3(-0.14, hands.y / k - 0.14, 0.244) * k, Vector3(0.14, hands.y / k - 0.14, 0.244) * k, Vector3(0, hands.y / k - 0.24, 0.242) * k)
 	_cur = prev
 	xform = old
 	return self
@@ -473,7 +501,10 @@ func _lid(width: float, h: float, variant: int, broken: bool, seed_: int) -> voi
 		var b := out[(i + 1) % out.size()]
 		_tri_face(Vector3(0, 0, 1), mid, Vector3(a.x, a.y, 0.16), Vector3(b.x, b.y, 0.16))
 		quad_away(Vector3(0, h * 0.5, 0.08), Vector3(a.x, a.y, 0), Vector3(b.x, b.y, 0), Vector3(b.x, b.y, 0.16), Vector3(a.x, a.y, 0.16))
+		# the back, for lids that stand free
+		_tri_face(Vector3(0, 0, -1), Vector3(0, h * 0.5, 0), Vector3(a.x, a.y, 0), Vector3(b.x, b.y, 0))
 	# raised border: the light edge around the dark field
+	var field := _use("rib")
 	for i in range(1, out.size()):
 		var a := out[i]
 		var b := out[(i + 1) % out.size()]
@@ -482,8 +513,9 @@ func _lid(width: float, h: float, variant: int, broken: bool, seed_: int) -> voi
 		var f := Vector3(0, 0, 0.23)
 		_face(Vector3(0, 0, 1), Vector3(a.x, a.y, 0) + f, Vector3(b.x, b.y, 0) + f, Vector3(ib.x, ib.y, 0) + f, Vector3(ia.x, ia.y, 0) + f)
 		quad_away(Vector3(a.x, a.y, 0.2), Vector3(ia.x, ia.y, 0.16), Vector3(ib.x, ib.y, 0.16), Vector3(ib.x, ib.y, 0.23), Vector3(ia.x, ia.y, 0.23))
+	_cur = field
 	faceless_figure(Vector3(0, 0.02, 0.17), h - 0.34, variant)
-	var prev := _use("dark")
+	var prev := _use("shade")
 	# shadow painted on the slab behind the figure's feet and head
 	_face(Vector3(0, 0, 1), Vector3(-hw * 0.62, 0.02, 0.165), Vector3(hw * 0.62, 0.02, 0.165), Vector3(hw * 0.4, h * 0.45, 0.165), Vector3(-hw * 0.4, h * 0.45, 0.165))
 	if broken:
@@ -495,10 +527,15 @@ func _lid(width: float, h: float, variant: int, broken: bool, seed_: int) -> voi
 		for t: Vector3 in [Vector3(hw * 0.62, shoulder - 0.4, 0.236), Vector3(0.3, 1.95 * k, 0.2), Vector3(0.12 * k, 1.72 * k, 0.17 + 0.25 * k),
 				Vector3(-0.08 * k, 1.28 * k, 0.17 + 0.24 * k), Vector3(0.04, 0.92 * k, 0.17 + 0.2 * k), Vector3(-0.12, 0.5 * k, 0.17 + 0.2 * k), Vector3(-hw * 0.7, 0.3 * k, 0.236)]:
 			path.append(t + Vector3(rng.randf_range(-0.05, 0.05), rng.randf_range(-0.05, 0.05), 0.012))
-		ribbon(path, 0.035)
-		ribbon(PackedVector3Array([path[3], path[3] + Vector3(-0.3, 0.12, -0.02), Vector3(-hw + 0.06, path[3].y + 0.05, 0.24)]), 0.022)
+		var jag := PackedVector3Array([path[0]])
+		for i in path.size() - 1:
+			jag.append(path[i].lerp(path[i + 1], 0.35) + Vector3(rng.randf_range(0.05, 0.11) * (1.0 if i % 2 == 0 else -1.0), 0, 0.01))
+			jag.append(path[i].lerp(path[i + 1], 0.7) + Vector3(rng.randf_range(-0.07, 0.03), rng.randf_range(-0.04, 0.04), 0.008))
+			jag.append(path[i + 1])
+		ribbon(jag, 0.02)
+		ribbon(PackedVector3Array([path[3], path[3] + Vector3(-0.3, 0.12, -0.02), Vector3(-hw + 0.06, path[3].y + 0.05, 0.24)]), 0.013)
 		p = path[5]
-		ribbon(PackedVector3Array([p, p + Vector3(0.24, -0.16, 0), Vector3(hw - 0.05, p.y - 0.22, 0.24)]), 0.022)
+		ribbon(PackedVector3Array([p, p + Vector3(0.24, -0.16, 0), Vector3(hw - 0.05, p.y - 0.22, 0.24)]), 0.013)
 	_cur = prev
 
 ## A stone coffin on the floor (long side along X) with its lid pushed aside: `shift` = how far
@@ -650,32 +687,37 @@ func pointed_door(center_bottom: Vector3, span := 3.0, spring := 2.6, seed_ := 1
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	for s: float in [-1.0, 1.0]:
-		var insets := [0.2, 0.46, 0.72]
-		for k in insets.size():
-			var inset: float = insets[k]
-			if inset > span * 0.5 - 0.15:
-				continue
-			# contour of the leaf at this inset, sampled by height, cut into broken strokes
-			var path := PackedVector3Array()
-			var y := 0.3 + k * 0.28
-			while y < apex:
-				var w := arch_half_width(y, span, spring) - inset
-				if w < 0.14:
-					break
-				path.append(Vector3(s * w, y, 0.135))
-				y += 0.2
-			var i := 0
-			while i < path.size() - 1:
-				var run := rng.randi_range(4, 9)
-				ribbon(path.slice(i, mini(i + run, path.size())), 0.05 - k * 0.006)
-				i += run + rng.randi_range(0, 1)
-		# a few splinters branching toward the seam
-		for j in 4:
-			var y := rng.randf_range(0.5, spring + 0.3)
-			var x := span * 0.5 - 0.72
-			if x > 0.3:
-				ribbon(PackedVector3Array([Vector3(s * x, y, 0.135), Vector3(s * (x - rng.randf_range(0.12, 0.2)), y + rng.randf_range(0.2, 0.34), 0.135),
-					Vector3(s * rng.randf_range(0.1, 0.22), y + rng.randf_range(0.34, 0.7), 0.135)]), 0.026)
+		# one broken stroke following the arch
+		var path := PackedVector3Array()
+		var y := 0.35
+		while y < apex:
+			var w := arch_half_width(y, span, spring) - 0.24
+			if w < 0.14:
+				break
+			path.append(Vector3(s * w, y, 0.135))
+			y += 0.2
+		var i := 0
+		while i < path.size() - 1:
+			var run := rng.randi_range(5, 10)
+			_groove(path.slice(i, mini(i + run, path.size())), 0.055)
+			i += run + 1
+		# sinuous veins climbing from the foot, forking: organic, never letter-like
+		for k in 2:
+			var x0 := span * (0.11 + 0.17 * k)
+			var top := spring * rng.randf_range(0.75, 0.95) + (0.9 if k == 0 else 0.0)
+			var phase := rng.randf() * TAU
+			var vein := PackedVector3Array()
+			var n := 16
+			for j in n + 1:
+				var t := float(j) / n
+				var vx := x0 + sin(phase + t * 7.0) * 0.11 * (1.0 - 0.5 * t) + t * (0.12 if k == 0 else -0.08)
+				vein.append(Vector3(s * vx, 0.2 + k * 0.35 + (top - 0.2 - k * 0.35) * t, 0.136))
+			_groove(vein.slice(0, n * 2 / 3), 0.06)
+			_groove(vein.slice(n * 2 / 3 - 1), 0.032)
+			for j: int in [5, 10]:
+				var p := vein[j]
+				var side := s * (1.0 if (j + k) % 2 == 0 else -1.0)
+				_groove(PackedVector3Array([p, p + Vector3(side * 0.09, 0.13, 0), p + Vector3(side * 0.11, 0.34, 0)]), 0.028)
 	_cur = "iron"
 	for y: float in [0.45, spring - 0.25]:
 		for s: float in [-1.0, 1.0]:

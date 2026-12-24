@@ -72,8 +72,8 @@ func _rebuild() -> void:
 		p.speed_max = 0.12
 		p.turbulence = 0.07
 		p.turbulence_freq = 0.5
-		p.size_start = 0.035
-		p.size_end = 0.05
+		p.size_start = 0.025
+		p.size_end = 0.035
 		p.size_random = 0.5
 		p.update_fps = 15.0
 		var g := Gradient.new()
