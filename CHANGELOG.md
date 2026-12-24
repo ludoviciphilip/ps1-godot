@@ -1,6 +1,22 @@
 # Changelog
 
 ## Unreleased
+- **PS1CryptMap** (new): a grid floor plan becomes a vaulted crypt shell: floor, walls, pointed
+  doorways, burial niches recessed into walls, plinths/cornices/pilasters, rib vaults over rooms,
+  barrel vaults over corridors, step walls between ceiling heights, camera ceiling colliders, and
+  `wall_list()` to place your props.
+- **PS1CryptKit** (new): ready-made materials for every crypt surface plus one-line `torch()`,
+  `candles()`, `bracket()`, `candelabrum()`, `omni()`, `spot()` that keep the bake's light and
+  soot lists.
+- PS1Crypt: `barrel_vault()`, `rune_stele()`, `wall_torch()`; bigger shrouds in niches, carved
+  grooves and a heavier iron grate on a second art pass.
+- PS1Textures: ashlar and flagstone crypt textures repainted; `robe_stone()` (painted robe for
+  effigies).
+- PS1Gothic: `smooth_angles` per surface and `PS1Gothic.smooth_normals()` (organic shapes shade
+  smooth while masonry stays faceted).
+- PS1VertexPaint: `mottle()` (broad patches), `damp()` (rising damp), `soot()` (flame stains).
+  PS1BakedLevel exposes them as `mottle`, `mottle_scale`, `damp_height`, `damp_tint`,
+  `soot_points` and `soot_radius`.
 - **PS1.rim()** (new): banded, dithered rim light on a whole node, to separate dark characters
   from dark backgrounds. Per instance (color, strength, width, bands), works with cutout and
   unlit materials, follows meshes attached later. Off by default: nothing changes until called.

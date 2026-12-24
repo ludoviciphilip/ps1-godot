@@ -457,6 +457,36 @@ return the flame positions), `bones()`. Textures: `PS1Textures.crypt_stone()`, `
 `carved_stone()`, `shroud()`, `root_bark()`, `grave_ash()`, `bone()`, `door_wood()`,
 `rusty_iron()`, `wax()` — painted in a few value bands so they read at PS1 resolution.
 
+### Whole levels from a grid (PS1CryptMap + PS1CryptKit)
+
+`PS1CryptMap` turns a floor plan (cells and edges) into the architecture; `PS1CryptKit` brings the
+materials, flames and lights. Both go under a `PS1BakedLevel`:
+
+```gdscript
+var kit := PS1CryptKit.new()
+level.add_child(kit)
+var map := PS1CryptMap.new()
+map.add_cells(cells)                          # Array[Vector2i], 2 m each
+map.add_edge(Vector2i(0, 0), 3, "arch")       # 0 = -Z, 1 = +X, 2 = +Z, 3 = -X
+map.add_room(Rect2i(1, 0, 3, 3), 3.6, 1.8)    # tall rib vault; the rest are barrel corridors
+map.close_open_edges()
+for part in [["floor", map.build_floor], ["stone", map.build_walls], ["vault", map.build_vaults]]:
+    var g := kit.piece(part[0])
+    part[1].call(g)
+    kit.add(g, part[0], part[0] != "vault")
+kit.add_child(map.ceiling_body())             # keeps a spring-arm camera indoors
+kit.torch(Vector3(2, 2.2, -0.35), Vector3(0, 0, 1))
+level.lights = kit.lights
+level.soot_points = kit.soot
+```
+
+`map.wall_list()` returns every wall face with its position and inward direction, for steles
+(`PS1Crypt.rune_stele()`), effigies, roots or your own props. Big levels: build in blocks with the
+`filter` argument so each mesh only gets the lights that reach it.
+
+The `PS1BakedLevel` options `mottle`, `damp_height`/`damp_tint` and `soot_points` paint patches,
+rising damp and flame stains into the bake.
+
 ## Interiors: halls, libraries, throne rooms (1.15)
 
 `PS1Gothic` builds furniture and vertical interiors with the same box-projected, vertex-lit

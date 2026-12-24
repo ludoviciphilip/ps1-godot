@@ -61,6 +61,7 @@ func _ready() -> void:
 	await _test_light_shaft()
 	await _test_rim()
 	_test_crypt_paint()
+	await _test_crypt_map()
 	print("RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(1 if _fails else 0)
 
@@ -1586,3 +1587,66 @@ func _test_crypt_paint() -> void:
 	check(hi - lo > 0.1, "paint: mottle makes broad patches (%.2f..%.2f)" % [lo, hi])
 	root.free()
 
+
+func _test_crypt_map() -> void:
+	print("PS1CryptMap / PS1CryptKit")
+	var m := PS1CryptMap.new()
+	var cells := []
+	for x in 3:
+		for z in 3:
+			cells.append(Vector2i(x, z))
+	cells.append(Vector2i(3, 1))
+	cells.append(Vector2i(4, 1))
+	m.add_cells(cells)
+	m.add_edge(Vector2i(2, 1), 1, "arch")
+	m.add_edge(Vector2i(0, 1), 3, "niche")
+	m.add_edge(Vector2i(4, 1), 1, "gap")
+	m.close_open_edges()
+	m.add_room(Rect2i(0, 0, 3, 3), 3.6, 1.8)
+	check(m.edge_kind(Vector2i(3, 1), 3) == "arch", "map: an edge is the same from both sides")
+	check(m.edge_kind(Vector2i(4, 1), 1) == "gap" and m.edge_kind(Vector2i(0, 0), 0) == "wall", "map: open edges get walls, gaps stay open")
+	check(m.room_of(Vector2i(2, 2)) == 0 and m.room_of(Vector2i(3, 1)) == -1 and m.top_at(Vector2i(1, 1)) > m.top_at(Vector2i(3, 1)) + 1.0, "map: rooms are taller than corridors")
+	var niches := m.wall_list().filter(func(w): return w.kind == "niche")
+	check(niches.size() == 1 and niches[0].out == Vector3(1, 0, 0) and niches[0].void_behind, "map: wall faces look into the room")
+	var kit := PS1CryptKit.new()
+	add_child(kit)
+	var floor_g := kit.piece("floor")
+	m.build_floor(floor_g)
+	kit.add(floor_g, "Floor")
+	var walls := kit.piece("stone")
+	m.build_walls(walls)
+	kit.add(walls, "Walls")
+	var vaults := kit.piece("vault")
+	m.build_vaults(vaults)
+	var vb := vaults.mesh().get_aabb()
+	check(vaults._shapes.is_empty() and absf(vb.end.y - 5.4) < 0.1, "map: vaults have no collision, room crown at spring + rise (%.2f)" % vb.end.y)
+	kit.add(vaults, "Vaults", false)
+	kit.add_child(m.ceiling_body())
+	for f in 3:
+		await get_tree().physics_frame
+	var space := kit.get_world_3d().direct_space_state
+	var ray := func(a: Vector3, b: Vector3) -> Dictionary:
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1))
+	var holes := 0
+	for c: Vector2i in cells:
+		if ray.call(m.world(c) + Vector3(0.1, 1, 0.1), m.world(c) + Vector3(0.1, -1, 0.1)).is_empty():
+			holes += 1
+	check(holes == 0, "map: floor under every cell")
+	check(ray.call(Vector3(4, 1, 2), Vector3(6, 1, 2)).is_empty(), "map: the doorway is walkable")
+	check(not ray.call(Vector3(4, 1, 0), Vector3(6, 1, 0)).is_empty(), "map: the wall beside it is solid")
+	check(not ray.call(Vector3(1, 1, 2), Vector3(-2, 1, 2)).is_empty(), "map: a niche still stops you")
+	check(not ray.call(Vector3(2, 1, 2), Vector3(2, 9, 2)).is_empty(), "map: ceiling collider for the camera")
+	check(kit.materials.has_all(["stone", "floor", "vault", "rib", "trim", "arch", "door", "groove", "wax"]), "kit: ready materials")
+	kit.torch(Vector3(0, 2.2, 0), Vector3(1, 0, 0))
+	kit.candles(Vector3(2, 0, 2))
+	kit.bracket(Vector3(2, 2.2, 0), Vector3(0, 0, 1))
+	kit.candelabrum(Vector3(3, 0, 3))
+	check(kit.lights.size() == 4 and kit.soot.size() == 2, "kit: each flame brings its light, wall flames leave soot")
+	var g := PS1Crypt.new()
+	g.barrel_vault(Vector3.ZERO, Vector2(2, 2), 2.6, 1.0)
+	var bb := g.mesh().get_aabb()
+	check(g._shapes.is_empty() and absf(bb.end.y - 3.6) < 0.05 and "rib" in g.surface_names, "crypt: barrel vault spring to crown, with its rib")
+	var s := PS1Crypt.new()
+	s.rune_stele(Vector3.ZERO)
+	check(s._shapes.size() == 1 and absf(s.mesh().get_aabb().end.y - 2.4) < 0.05 and "groove" in s.surface_names, "crypt: rune stele, carved, one collider")
+	kit.queue_free()

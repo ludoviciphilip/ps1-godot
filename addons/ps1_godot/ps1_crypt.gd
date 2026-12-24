@@ -154,6 +154,61 @@ func ribbed_vault(center: Vector3, size: Vector2, spring: float, rise: float, op
 	_cur = prev
 	return self
 
+## Pointed barrel vault over a corridor section seen from below: `size` = (x, z), the tunnel runs
+## along Z (or X with along_x). A transverse rib closes the near (-) end. No collision.
+func barrel_vault(center: Vector3, size: Vector2, spring: float, rise: float, along_x := false, segments := 6, rib := 0.16) -> PS1Crypt:
+	var half_w := (size.y if along_x else size.x) * 0.5
+	var half_l := (size.x if along_x else size.y) * 0.5
+	var at := func(u: float, l: float) -> Vector3:
+		var y := spring + rise * vault_curve(u)
+		return center + (Vector3(l, y, u * half_w) if along_x else Vector3(u * half_w, y, l))
+	for i in segments:
+		var u0 := -1.0 + 2.0 * i / segments
+		var u1 := -1.0 + 2.0 * (i + 1) / segments
+		_face(Vector3.DOWN, at.call(u0, -half_l), at.call(u1, -half_l), at.call(u1, half_l), at.call(u0, half_l), true)
+	if rib > 0.0:
+		var pts := PackedVector3Array()
+		for i in segments + 1:
+			pts.append(at.call(-1.0 + 2.0 * i / segments, -half_l))
+		var prev := _use("rib")
+		_rib(pts, rib)
+		_cur = prev
+	return self
+
+## A standing stone carved with broken abstract grooves that glow faintly (surfaces: the current
+## one for the slab, "rib", "dark", "groove"): a marker for a relic, a chest or a sealed way.
+## Faces +Z, one box collider.
+func rune_stele(base: Vector3, rot_y := 0.0, height := 2.4, width := 1.0, seed_ := 1) -> PS1Crypt:
+	var old := _place(base, rot_y)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var hw := width * 0.5
+	var shoulder := height - width * 0.5
+	box(Vector3(0, 0.12, 0), Vector3(width + 0.35, 0.24, 0.5), 0.0, false, false)
+	box(Vector3(0, shoulder * 0.5, 0), Vector3(width, shoulder, 0.3), 0.0, false, false)
+	# pointed head
+	var apex := Vector3(0, height, 0)
+	for z: float in [0.15, -0.15]:
+		_tri_face(Vector3(0, 0, signf(z)), Vector3(-hw, shoulder, z), Vector3(hw, shoulder, z), apex + Vector3(0, 0, z))
+	for s: float in [-1.0, 1.0]:
+		_face(Vector3(s, 1, 0), Vector3(s * hw, shoulder, -0.15), Vector3(s * hw, shoulder, 0.15), apex + Vector3(0, 0, 0.15), apex + Vector3(0, 0, -0.15))
+	var prev := _use("groove")
+	for k in 2:
+		var x := (k - 0.5) * width * 0.38
+		var pts := PackedVector3Array()
+		var y := 0.45
+		while y < shoulder - 0.05:
+			pts.append(Vector3(x + rng.randf_range(-0.1, 0.1), y, 0.16))
+			y += rng.randf_range(0.22, 0.34)
+		if pts.size() > 2:
+			_groove(pts, 0.05)
+			var p := pts[pts.size() / 2]
+			_groove(PackedVector3Array([p, p + Vector3(signf(x) * 0.12, 0.16, 0)]), 0.032)
+	_cur = prev
+	_col(Vector3(0, height * 0.5, 0), Vector3(width, height, 0.34))
+	xform = old
+	return self
+
 ## Square-section moulding hanging under the points of an arc.
 func _rib(pts: PackedVector3Array, width: float) -> void:
 	var drop := Vector3(0, -width, 0)
