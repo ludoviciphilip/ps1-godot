@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- PS1Gothic `room()` takes `floor_surface` and `ceiling_surface`; PS1Textures `crypt_stone()` takes
+  `contrast`.
 - **PS1StoneFace** (new): a colossal carved face filling the end of a tunnel, shut eyes, painted
   cavity shading, tear tracks, and the open mouth as a doorway (width and height parameters).
 - **PS1GlowVeil** (new, `ps1_glow_veil.gdshader`): light standing in an opening, fading as you get near.

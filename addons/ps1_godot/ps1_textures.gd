@@ -456,9 +456,10 @@ static func _masonry(seed_: int, base: Color, courses: Array, min_w: int, max_w:
 	return ImageTexture.create_from_image(img)
 
 ## Cool blue-grey crypt ashlar, 128 px: uneven courses of blocks in clearly different values,
-## worn lips, broken corners, painted damp and soot. No grain.
-static func crypt_stone(seed_ := 5, base := Color(0.34, 0.35, 0.39)) -> ImageTexture:
-	return _masonry(seed_, base, [36, 28, 34, 30], 30, 58, 3, 0.16)
+## worn lips, broken corners, painted damp and soot. No grain. `contrast` < 1 quiets it (for walls
+## the camera gets close to).
+static func crypt_stone(seed_ := 5, base := Color(0.34, 0.35, 0.39), contrast := 1.0) -> ImageTexture:
+	return _masonry(seed_, base, [36, 28, 34, 30], 30, 58, 3, 0.16, contrast)
 
 ## Crypt paving, 128 px: irregular flagstones of different values, broken and cracked.
 static func crypt_floor(seed_ := 11, base := Color(0.3, 0.31, 0.34)) -> ImageTexture:

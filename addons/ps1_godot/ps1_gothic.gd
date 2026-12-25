@@ -613,11 +613,17 @@ func sewer(start: Vector3, length: float, width := 8.0, height := 4.5, channel_w
 ## `center` is the floor center; `size` = (width x, height, depth z). `doors` items are
 ## Vector3(side, offset, width): side 0 = north (-Z), 1 = east, 2 = south, 3 = west; offset
 ## along the wall from its middle. Doors are `door_h` tall (lintel above).
-func room(center: Vector3, size: Vector3, doors: Array = [], door_h := 4.5, ceiling := true) -> PS1Gothic:
+## `floor_surface` / `ceiling_surface` give the floor and ceiling their own materials.
+func room(center: Vector3, size: Vector3, doors: Array = [], door_h := 4.5, ceiling := true,
+		floor_surface := "", ceiling_surface := "") -> PS1Gothic:
 	var w := size.x; var h := size.y; var d := size.z
+	var wall_surface := _cur
+	surface(floor_surface if floor_surface != "" else wall_surface)
 	box(center + Vector3(0, -0.25, 0), Vector3(w, 0.5, d), 0.0, false)
 	if ceiling:
+		surface(ceiling_surface if ceiling_surface != "" else wall_surface)
 		box(center + Vector3(0, h + 0.25, 0), Vector3(w, 0.5, d), 0.0, true)
+	surface(wall_surface)
 	for side in 4:
 		var along_x := side % 2 == 0
 		var length := w if along_x else d

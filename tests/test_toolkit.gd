@@ -148,6 +148,23 @@ func _test_waterworks() -> void:
 	check("wet" in cr.surface_names and "shade" in cr.surface_names and cm.get_aabb().end.y > 1.4 and cm.get_aabb().end.y < 1.75 and cr._shapes.size() == 1, "kneeling figure: wet below the tide mark, height, one collider")
 	var sw := PS1Gothic.new()
 	sw.surface("wall")
+	sw.room(Vector3.ZERO, Vector3(6, 4, 6), [], 3.0, true, "floor", "vault")
+	sw.mesh()
+	check("floor" in sw.surface_names and "vault" in sw.surface_names and "wall" in sw.surface_names, "room: floor and ceiling surfaces")
+	var lo := PS1Textures.crypt_stone(3, Color(0.3, 0.3, 0.3), 0.4).get_image()
+	var hi := PS1Textures.crypt_stone(3, Color(0.3, 0.3, 0.3)).get_image()
+	var spread := func(i: Image) -> float:
+		var a := 1.0
+		var b := 0.0
+		for x in i.get_width():
+			for y in i.get_height():
+				var lum := i.get_pixel(x, y).v
+				a = minf(a, lum)
+				b = maxf(b, lum)
+		return b - a
+	check(spread.call(lo) < spread.call(hi) * 0.6, "crypt stone: contrast parameter quiets it")
+	sw = PS1Gothic.new()
+	sw.surface("wall")
 	sw.sewer(Vector3.ZERO, 8.0, 8.0, 6.0, 1.8, 1.0, PackedFloat32Array(), 1.4, 6, false, "", "floor", "vault")
 	sw.mesh()
 	check("floor" in sw.surface_names and "vault" in sw.surface_names and "wall" in sw.surface_names, "sewer: floor and vault surfaces")
