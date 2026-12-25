@@ -18,10 +18,22 @@ uniform float wave_speed = 1.2;
 uniform vec3 emission_color : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
 
+// Reflected streaks and pools of light (PS1Water.add_glint / add_pool).
+uniform int glint_count = 0;
+uniform vec4 glint_a[8];   // world position, width
+uniform vec4 glint_b[8];   // color, strength
+uniform float glint_follow[8];
+uniform int pool_count = 0;
+uniform vec4 pool_a[8];    // world x, z, radius, grate spacing
+uniform vec4 pool_b[8];    // color, strength
+
+uniform vec3 sheen : source_color = vec3(0.0);
+
 instance uniform vec4 ps1_fade = vec4(0.0);
 
 varying vec4 affine_uv;   // two layers: (uv_a * w), (uv_b * w)
 varying float affine_w;
+varying vec3 world_pos;
 
 const float BAYER[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 
@@ -29,6 +41,7 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float k = 6.2831 / wave_length;
 	VERTEX.y += wave_height * (sin(wp.x * k + TIME * wave_speed) + sin(wp.z * k * 0.8 - TIME * wave_speed * 1.3)) * 0.5;
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	if (ps1_jitter_enabled > 0.5) {
 		vec2 grid = ps1_snap_resolution * 0.5;
@@ -45,7 +58,49 @@ void vertex() {
 void fragment() {
 	ivec2 p = ivec2(FRAGCOORD.xy * ps1_snap_resolution.y / VIEWPORT_SIZE.y) % 4;
 	float b = (BAYER[p.y * 4 + p.x] + 0.5) / 16.0;
-	if (color.a < b) {
+	vec3 lit = vec3(0.0);
+	float ripple = sin(world_pos.z * 7.0 + sin(world_pos.x * 4.3 + TIME * 0.9) * 2.2 - TIME * 1.7)
+			+ 0.6 * sin(world_pos.x * 9.0 - world_pos.z * 3.1 + TIME * 1.3);
+	float lines = sin(world_pos.z * 3.1 + sin(world_pos.x * 1.9 + TIME * 0.5) * 2.4 - TIME * 0.8)
+			* sin(world_pos.x * 1.3 - world_pos.z * 0.7 + TIME * 0.35);
+	lit += sheen * (step(0.83, lines + b * 0.12) + 0.45 * step(0.62, lines + b * 0.12));
+	for (int i = 0; i < glint_count; i++) {
+		vec3 src = glint_a[i].xyz;
+		vec3 cam = CAMERA_POSITION_WORLD;
+		cam.x = mix(src.x, cam.x, glint_follow[i]);
+		float hc = max(cam.y - world_pos.y, 0.05);
+		float hs = max(src.y - world_pos.y, 0.05);
+		vec2 mirror = mix(cam.xz, src.xz, hc / (hc + hs));
+		vec2 dir = src.xz - cam.xz;
+		float reach = max(length(dir), 0.001);
+		dir /= reach;
+		vec2 d = world_pos.xz - mirror;
+		float along = dot(d, dir) / (1.5 + reach * 0.3);
+		float wobble = sin(world_pos.z * 5.0 + TIME * 2.1) * 0.35 + sin(world_pos.z * 13.0 - TIME * 3.0) * 0.2;
+		// narrow close to the camera, so a near reflection never turns into a blob
+		float near = clamp(length(world_pos.xz - cam.xz) / 11.0, 0.6, 1.0);
+		float across = (d.x * dir.y - d.y * dir.x) / (glint_a[i].w * near) + wobble;
+		float g = exp(-across * across) * exp(-along * along) * step(-0.3, ripple);
+		lit += glint_b[i].rgb * glint_b[i].a * floor(g * 4.0 + b) / 4.0;
+	}
+	for (int i = 0; i < pool_count; i++) {
+		vec2 d = world_pos.xz - pool_a[i].xy;
+		float r = length(d) / pool_a[i].z;
+		if (r >= 1.15) {
+			continue;
+		}
+		float ring = step(1.3, sin(r * 15.0 - TIME * 2.2 + sin(atan(d.y, d.x) * 5.0 + TIME) * 0.9) + ripple * 0.35);
+		float body = 1.0 - smoothstep(0.55, 1.05, r + ripple * 0.04);
+		float bars = 1.0;
+		if (pool_a[i].w > 0.0) {
+			vec2 warp = vec2(sin(d.y * 4.1 + TIME * 1.1), sin(d.x * 3.7 - TIME * 0.9)) * 0.22;
+			vec2 c = abs(fract(d / pool_a[i].w + warp) - 0.5);
+			bars = max(c.x, c.y) > 0.43 ? 0.6 : 1.0;
+		}
+		float a = body * bars * 0.55 + ring * (1.0 - smoothstep(0.7, 1.15, r)) * 0.7;
+		lit += pool_b[i].rgb * pool_b[i].a * floor(a * 5.0 + b) / 5.0;
+	}
+	if (color.a < b && dot(lit, lit) < 0.001) {
 		discard;
 	}
 	if (ps1_fade.w > 0.0 && 1.0 - smoothstep(ps1_fade.z, ps1_fade.w, length(VERTEX)) < b) {
@@ -54,5 +109,5 @@ void fragment() {
 	vec3 ta = texture(water_tex, affine_uv.xy / affine_w).rgb;
 	vec3 tb = texture(water_tex, affine_uv.zw / affine_w).rgb;
 	ALBEDO = color.rgb * (ta * 0.6 + tb * 0.6);
-	EMISSION = emission_color * emission_energy;
+	EMISSION = emission_color * emission_energy + lit;
 }

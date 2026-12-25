@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- **PS1StoneFace** (new): a colossal carved face filling the end of a tunnel, shut eyes, painted
+  cavity shading, tear tracks, and the open mouth as a doorway (width and height parameters).
+- **PS1GlowVeil** (new, `ps1_glow_veil.gdshader`): light standing in an opening, fading as you get near.
+- **PS1Waterfall** (new, `ps1_waterfall.gdshader`): thin falls from spouts and pipes.
+- **PS1GrateLight** (new): round ceiling grate with its beam and spot light.
+- PS1Water: `add_glint()` (broken reflected streaks), `add_pool()` (bright patches with rings and
+  bar shadows), `sheen_color`, `clear_lights()`.
+- PS1Gothic: `sluice_gate()` (riveted iron leaf with chains); `sewer()` takes `floor_surface` and
+  `vault_surface`.
+- PS1Crypt: `kneeling_figure()`, faceless, with a tide mark for flooded halls.
 - PS1 materials: `flash_scale` (0..1, default 1) sets how much of `PS1.flash()` a surface takes,
   so eyes and teeth can stay readable while the rest of a body blinks.
 - **PS1SequenceSockets** (new): stone hollows that fill with embers as a `PS1Sequence` advances,

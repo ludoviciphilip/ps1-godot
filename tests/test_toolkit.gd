@@ -72,8 +72,84 @@ func _ready() -> void:
 	_test_ruins()
 	await _test_crypt_decor()
 	await _test_pool()
+	await _test_waterworks()
 	print("RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(1 if _fails else 0)
+
+func _test_waterworks() -> void:
+	print("PS1StoneFace, PS1GlowVeil, PS1Waterfall, PS1GrateLight, water lights, sluice_gate, kneeling_figure")
+	var f := PS1StoneFace.new()
+	f.width = 6.0
+	f.height = 7.0
+	f.mouth_width = 5.0
+	f.mouth_height = 3.2
+	f.mouth_corner = 2.2
+	f.cell = 0.35
+	f.collide = true
+	add_child(f)
+	var box := f.mesh.get_aabb()
+	check(box.size.x > 5.9 and box.end.y > 6.99 and box.end.z > 0.5, "face: fills width and height, stands out of the wall")
+	check(f.mouth_top(0.0) > 2.9 and f.mouth_top(2.4) >= 2.2 and f.mouth_top(2.6) == 0.0, "face: mouth opening follows its crown and corners")
+	var free := true
+	var verts: PackedVector3Array = f.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for i in range(0, verts.size(), 3):
+		var c := (verts[i] + verts[i + 1] + verts[i + 2]) / 3.0
+		if absf(c.x) < 2.3 and c.y < 2.1 and c.z > -0.05:
+			free = false
+	check(free, "face: nothing in front of the doorway")
+	var shapes := f.find_children("*", "CollisionShape3D", true, false)
+	check(shapes.size() == 2 and absf((shapes[0] as CollisionShape3D).position.x) - (shapes[0].shape as BoxShape3D).size.x * 0.5 >= 2.49, "face: colliders only beside the mouth")
+	check(f.tear_points().size() == 2 and f.get_node_or_null("Tears") != null and f.mouth_mesh().get_surface_count() == 1, "face: tears and mouth sheet")
+	f.tears = false
+	check(f.get_node_or_null("Tears") == null, "face: tears can be turned off")
+	f.free()
+	var v := PS1GlowVeil.new()
+	v.size = Vector2(2, 3)
+	check((v.mesh as QuadMesh).size == Vector2(2, 3) and v.has_meta("ps1_no_bake") and v.has_meta("ps1_no_audit"), "veil: quad, left out of bake and audit")
+	v.free()
+	var fall := PS1Waterfall.new()
+	fall.drop = 2.0
+	fall.out = 0.3
+	add_child(fall)
+	var sheet := fall.get_child(0) as MeshInstance3D
+	check(absf(sheet.mesh.get_aabb().position.y + 2.0) < 0.01 and sheet.mesh.get_aabb().end.z > 0.25, "waterfall: curves out and down")
+	fall.drop = 3.0
+	check(absf((fall.get_child(0) as MeshInstance3D).mesh.get_aabb().position.y + 3.0) < 0.01, "waterfall: follows a new drop")
+	fall.free()
+	var g := PS1GrateLight.new()
+	g.drop = 5.0
+	add_child(g)
+	await get_tree().process_frame
+	check(g.light != null and g.light.spot_range > 5.0 and g.find_children("*", "CollisionShape3D", true, false).is_empty(), "grate light: casts a spot, no collision")
+	g.free()
+	var w := PS1Water.new()
+	w.size = Vector2(4, 4)
+	add_child(w)
+	for i in PS1Water.MAX_LIGHTS:
+		w.add_glint(Vector3(i, 2, 0), Color.WHITE)
+		w.add_pool(Vector3(i, 0, 0), 1.0, Color.WHITE, 0.5)
+	w.add_glint(Vector3.ZERO, Color.WHITE)
+	var m := w.material_override as ShaderMaterial
+	check(w.glint_count() == 8 and w.pool_count() == 8 and m.get_shader_parameter("glint_count") == 8 and m.get_shader_parameter("pool_count") == 8, "water: glints and pools, capped at MAX_LIGHTS")
+	w.clear_lights()
+	w.sheen_color = Color(0.1, 0.2, 0.1)
+	check(w.glint_count() == 0 and m.get_shader_parameter("pool_count") == 0 and m.get_shader_parameter("sheen") == Color(0.1, 0.2, 0.1), "water: lights cleared, sheen set")
+	w.free()
+	var gate := PS1Gothic.new()
+	gate.surface("iron")
+	gate.sluice_gate(Vector3.ZERO, 3.0, 4.0, 3, 4, 2.0)
+	var mesh := gate.mesh()
+	check(mesh.get_aabb().end.y > 5.5 and mesh.get_aabb().size.x > 3.0 and gate._shapes.is_empty(), "sluice gate: leaf and chains, visual only")
+	var cr := PS1Crypt.new()
+	cr.surface("stone")
+	cr.kneeling_figure(Vector3.ZERO, 1.6, 0.0, 0.7, "wet", true)
+	var cm := cr.mesh()
+	check("wet" in cr.surface_names and "shade" in cr.surface_names and cm.get_aabb().end.y > 1.4 and cm.get_aabb().end.y < 1.75 and cr._shapes.size() == 1, "kneeling figure: wet below the tide mark, height, one collider")
+	var sw := PS1Gothic.new()
+	sw.surface("wall")
+	sw.sewer(Vector3.ZERO, 8.0, 8.0, 6.0, 1.8, 1.0, PackedFloat32Array(), 1.4, 6, false, "", "floor", "vault")
+	sw.mesh()
+	check("floor" in sw.surface_names and "vault" in sw.surface_names and "wall" in sw.surface_names, "sewer: floor and vault surfaces")
 
 ## A -> B -> back to A's player (C) before A finished fading out: C must keep playing.
 func _test_music_switch() -> void:

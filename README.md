@@ -45,6 +45,7 @@ battle-tested in, a real souls-like/horror project.
 | Procedural levels | `PS1LevelGen`: dungeons, catacombs, caves, mazes, ruins, built from grid pieces (editor button or code) |
 | Vertex paint (fake AO, gradients, grime) | `PS1VertexPaint`, or *Vertex paint* options on `PS1BakedLevel` |
 | Mist, shockwaves, footwork | `PS1Mist` (soft fog walls/banks), `PS1Shockwave` (dust ring that is also a hit area), `PS1Anim.graft()` (real legs under upper-body animations) |
+| Water works | `PS1Water.add_glint()/add_pool()` (reflected streaks, bright patches), `PS1Waterfall`, `PS1GrateLight` (ceiling grate and beam), `PS1GlowVeil` (light in a doorway), `PS1StoneFace` (colossal face whose mouth is a passage), `PS1Gothic.sluice_gate()`, `PS1Crypt.kneeling_figure()` |
 | Sky dome and water | `PS1Sky` (gradient into fog, clouds, stars, moon), `PS1Water` (waves, scrolling affine layers, dithered transparency) |
 
 ![demo](https://raw.githubusercontent.com/ludoviciphilip/ps1-godot/main/docs/demo.png)

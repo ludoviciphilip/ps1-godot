@@ -31,12 +31,72 @@ extends MeshInstance3D
 	set(v):
 		glow_energy = v
 		_param("emission_energy", v)
+## Broken lines of reflected light drifting over the whole surface (black = off).
+@export var sheen_color := Color.BLACK:
+	set(v):
+		sheen_color = v
+		_param("sheen", v)
 @export var texture: Texture2D:
 	set(v):
 		texture = v
 		_param("water_tex", v)
 
+## Most streaks / pools one surface can carry.
+const MAX_LIGHTS := 8
+
 var _mat: ShaderMaterial
+var _glints: Array = []   # [Vector4(pos, width), Color(rgb, strength)]
+var _pools: Array = []    # [Vector4(x, z, radius, grate), Color(rgb, strength)]
+
+## A broken streak of reflected light: `source` is the world position of a lamp, a lit doorway...
+## The streak lies between it and the camera and follows the view, like a real reflection.
+## `follow` < 1 holds it to the source's own X line instead (0 = fixed along Z): for a narrow
+## channel, where a true reflection seen from the bank would fall on the floor, not the water.
+func add_glint(source: Vector3, color_: Color, width := 0.3, strength := 1.0, follow := 1.0) -> void:
+	if _glints.size() >= MAX_LIGHTS:
+		push_warning("PS1Water: at most %d glints" % MAX_LIGHTS)
+		return
+	_glints.append([Vector4(source.x, source.y, source.z, width), Vector4(color_.r, color_.g, color_.b, strength), clampf(follow, 0.0, 1.0)])
+	_send_lights()
+
+## A bright patch where light falls on the surface (world x/z), with slow rings. `grate` > 0
+## cuts it with the shadow of bars that many metres apart.
+func add_pool(at: Vector3, radius: float, color_: Color, grate := 0.0, strength := 1.0) -> void:
+	if _pools.size() >= MAX_LIGHTS:
+		push_warning("PS1Water: at most %d pools" % MAX_LIGHTS)
+		return
+	_pools.append([Vector4(at.x, at.z, radius, grate), Vector4(color_.r, color_.g, color_.b, strength)])
+	_send_lights()
+
+func clear_lights() -> void:
+	_glints.clear()
+	_pools.clear()
+	_send_lights()
+
+func glint_count() -> int:
+	return _glints.size()
+
+func pool_count() -> int:
+	return _pools.size()
+
+func _send_lights() -> void:
+	for set_: Array in [["glint", _glints], ["pool", _pools]]:
+		var a := PackedVector4Array()
+		var b := PackedVector4Array()
+		a.resize(MAX_LIGHTS)
+		b.resize(MAX_LIGHTS)
+		var list: Array = set_[1]
+		for i in list.size():
+			a[i] = list[i][0]
+			b[i] = list[i][1]
+		_param(set_[0] + "_a", a)
+		_param(set_[0] + "_b", b)
+		_param(set_[0] + "_count", list.size())
+	var follow := PackedFloat32Array()
+	follow.resize(MAX_LIGHTS)
+	for i in _glints.size():
+		follow[i] = _glints[i][2]
+	_param("glint_follow", follow)
 
 func _ready() -> void:
 	_mat = ShaderMaterial.new()
@@ -51,6 +111,8 @@ func _ready() -> void:
 	_param("uv_scale", size / 2.0)
 	_param("emission_color", glow_color)
 	_param("emission_energy", glow_energy)
+	_param("sheen", sheen_color)
+	_send_lights()
 	_rebuild()
 
 func _param(k: String, v) -> void:

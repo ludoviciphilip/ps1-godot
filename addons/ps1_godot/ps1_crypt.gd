@@ -529,6 +529,82 @@ func faceless_figure(base: Vector3, height := 2.4, variant := 0) -> PS1Crypt:
 	xform = old
 	return self
 
+## A faceless figure kneeling with joined hands, facing +Z, knees at `base` (`height` m from the
+## floor to the top of the head): for flooded halls and shrines. With `waterline` > 0 (world
+## metres above `base`) everything below it uses the surface `wet` and a dark tide mark is cut at
+## that height, so a drained pool shows where the water stood. `bulk` widens it. One box collider
+## if `collide`.
+func kneeling_figure(base: Vector3, height := 1.6, rot_y := 0.0, waterline := 0.0, wet := "wet", collide := false, bulk := 1.0) -> PS1Crypt:
+	var old := _place(base, rot_y)
+	xform = xform * Transform3D(Basis.from_scale(Vector3(bulk, 1.0, bulk)), Vector3.ZERO)
+	var dry := _cur
+	var k := height / 1.8
+	# y, half width, front, back
+	var prof := [Vector4(0.0, 0.42, 0.5, -0.34), Vector4(0.24, 0.38, 0.46, -0.3), Vector4(0.42, 0.26, 0.14, -0.24),
+		Vector4(0.66, 0.19, 0.13, -0.16), Vector4(0.92, 0.22, 0.18, -0.15), Vector4(1.18, 0.3, 0.16, -0.17),
+		Vector4(1.32, 0.27, 0.11, -0.14), Vector4(1.39, 0.08, 0.07, -0.08)]
+	var ys: Array = []
+	for p: Vector4 in prof:
+		ys.append(p.x * k)
+	var marks := [waterline, waterline + 0.09] if waterline > 0.0 else []
+	for m: float in marks:
+		if m > 0.02 and m < float(ys[ys.size() - 1]) - 0.02:
+			ys.append(m)
+	ys.sort()
+	var ring := func(y: float) -> Array:
+		var a: Vector4 = prof[0]
+		var b: Vector4 = prof[prof.size() - 1]
+		for i in prof.size() - 1:
+			if y >= (prof[i] as Vector4).x * k and y <= (prof[i + 1] as Vector4).x * k:
+				a = prof[i]
+				b = prof[i + 1]
+				break
+		var t := 0.0 if is_equal_approx(a.x, b.x) else clampf((y / k - a.x) / (b.x - a.x), 0.0, 1.0)
+		var v := a.lerp(b, t)
+		return [Vector3(-v.y, v.x, v.w * 0.5) * k, Vector3(-v.y * 0.8, v.x, v.z) * k, Vector3(0, v.x, v.z * 0.82) * k,
+			Vector3(v.y * 0.8, v.x, v.z) * k, Vector3(v.y, v.x, v.w * 0.5) * k, Vector3(v.y * 0.55, v.x, v.w) * k,
+			Vector3(-v.y * 0.55, v.x, v.w) * k]
+	# front projection: the painted robe is one picture, as on the standing figures
+	var frame := xform.affine_inverse()
+	_uv_fn = func(p: Vector3, _n: Vector3) -> Vector2:
+		var q := frame * p
+		return Vector2(clampf(q.x / (0.95 * k) + 0.5, 0.01, 0.99), clampf(1.0 - q.y / (1.85 * k), 0.01, 0.99))
+	for i in ys.size() - 1:
+		var y0: float = ys[i]
+		var y1: float = ys[i + 1]
+		var mid := (y0 + y1) * 0.5
+		_cur = dry
+		if waterline > 0.0:
+			if mid < waterline:
+				_cur = wet
+			elif mid < waterline + 0.09:
+				_cur = "shade"
+		var a: Array = ring.call(y0)
+		var b: Array = ring.call(y1)
+		for s in 7:
+			quad_away(Vector3(0, mid, 0), a[s], a[(s + 1) % 7], b[(s + 1) % 7], b[s])
+	_uv_fn = Callable()
+	_cur = dry
+	# bowed blank head in a hood
+	limb(Vector3(0, 1.34, 0.0) * k, Vector3(0, 1.56, 0.06) * k, 0.07 * k, 0.065 * k, 6)
+	spindle(Vector3(0, 1.62, 0.09) * k, 0.3 * k, 0.12 * k, 0.165 * k, 0.1 * k, 8, 1.3, 0.1)
+	quad_away(Vector3(0, 1.45, 0.3) * k, Vector3(-0.17, 1.33, -0.07) * k, Vector3(0.17, 1.33, -0.07) * k, Vector3(0.09, 1.8, -0.03) * k, Vector3(-0.09, 1.8, -0.03) * k)
+	for s: float in [-1.0, 1.0]:
+		quad_away(Vector3(0, 1.6, 0.05) * k, Vector3(s * 0.17, 1.33, -0.07) * k, Vector3(s * 0.09, 1.8, -0.03) * k, Vector3(s * 0.08, 1.78, 0.12) * k, Vector3(s * 0.17, 1.5, 0.1) * k)
+		limb(Vector3(s * 0.27, 1.22, 0.0) * k, Vector3(s * 0.31, 0.88, 0.15) * k, 0.075 * k, 0.07 * k, 6)
+		limb(Vector3(s * 0.31, 0.88, 0.15) * k, Vector3(s * 0.04, 1.08, 0.27) * k, 0.07 * k, 0.04 * k, 6)
+	limb(Vector3(0, 1.05, 0.28) * k, Vector3(0, 1.28, 0.27) * k, 0.055 * k, 0.014 * k, 5)
+	# painted contact shadows: under the chin, under the hands, between arms and body
+	_cur = "shade"
+	_tri_face(Vector3(0, 0, 1), Vector3(-0.11, 1.45, 0.14) * k, Vector3(0.11, 1.45, 0.14) * k, Vector3(0, 1.33, 0.19) * k)
+	_tri_face(Vector3(0, 0, 1), Vector3(-0.14, 1.04, 0.25) * k, Vector3(0.14, 1.04, 0.25) * k, Vector3(0, 0.88, 0.22) * k)
+	for s: float in [-1.0, 1.0]:
+		quad_away(Vector3(0, 1.0, -0.1) * k, Vector3(s * 0.17, 1.22, 0.165) * k, Vector3(s * 0.23, 1.19, 0.165) * k, Vector3(s * 0.25, 0.94, 0.17) * k, Vector3(s * 0.19, 0.94, 0.17) * k)
+	if collide:
+		_col(Vector3(0, height * 0.5, 0.05), Vector3(0.8 * k, height, 0.8 * k))
+	xform = old
+	return self
+
 ## A faceless guardian in armour, resting both hands on the pommel of a greatsword whose point
 ## stands on the ground before it (facing +Z, `height` m, feet at `base`). The statue that
 ## watches a grave or a sealed gate. Current surface: the stone; `blade` names another surface

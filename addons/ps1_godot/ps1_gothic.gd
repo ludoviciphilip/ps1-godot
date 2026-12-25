@@ -536,9 +536,15 @@ func rock(center: Vector3, size: Vector3, seed_ := 1, collide := false) -> PS1Go
 ## top of the channel floor (e.g. a PS1Water at start.y - channel_d + 0.35).
 func sewer(start: Vector3, length: float, width := 8.0, height := 4.5, channel_w := 1.8, channel_d := 1.0,
 		bridges := PackedFloat32Array(), rail_height := 1.4, vault_segments := 6, end_grates := true,
-		grate_surface := "") -> PS1Gothic:
+		grate_surface := "", floor_surface := "", vault_surface := "") -> PS1Gothic:
 	if grate_surface == "":
 		grate_surface = _cur
+	var wall_surface := _cur
+	if floor_surface == "":
+		floor_surface = _cur
+	if vault_surface == "":
+		vault_surface = _cur
+	surface(floor_surface)
 	var hw := width * 0.5
 	var hc := channel_w * 0.5
 	var z0 := start.z
@@ -590,14 +596,17 @@ func sewer(start: Vector3, length: float, width := 8.0, height := 4.5, channel_w
 				box(Vector3(bx, y - channel_d * 0.5 + 0.2, zz), Vector3(0.07, channel_d + 0.5, 0.07), 0.0, true, false)
 			surface(old)
 	var spring := height - hw * 0.6
+	surface(wall_surface)
 	for sx in [-1.0, 1.0]:
 		box(Vector3(x + sx * (hw + 0.3), y + spring * 0.5, zc), Vector3(0.6, spring, length))
+	surface(vault_surface)
 	var prev := Vector3(x - hw, y + spring, 0)
 	for i in range(1, vault_segments + 1):
 		var a := PI - PI * i / vault_segments
 		var p := Vector3(x + cos(a) * hw, y + spring + sin(a) * hw * 0.6, 0)
 		quad_toward(Vector3(x, y + spring - 1.0, zc), Vector3(prev.x, prev.y, z0), Vector3(p.x, p.y, z0), Vector3(p.x, p.y, z1), Vector3(prev.x, prev.y, z1), true)
 		prev = p
+	surface(wall_surface)
 	return self
 
 ## Closed room seen from inside: floor, flat ceiling and walls (0.6 m thick) with door gaps.
@@ -1416,4 +1425,28 @@ func grave_marker(base: Vector3, kind := &"arch", width := 0.6, height := 1.0, r
 		var thin := kind == &"cross"
 		_solid(Vector3(0, height * 0.5, 0), Vector3(0.3 if thin else width, height, 0.3 if thin else (maxf(t * 2.0, 0.2) if kind == &"obelisk" else 0.2)))
 	xform = old
+	return self
+
+## The iron leaf of a sluice gate, facing +Z, standing on `base`: a heavy riveted lattice with a
+## toothed foot, and two chains from its upper corners up and outwards by `chain_rise` metres
+## (0 = none). Give the node the current surface as rusty iron. Visual only: no colliders.
+func sluice_gate(base: Vector3, width := 3.2, height := 4.5, cols := 4, rows := 5, chain_rise := 3.5) -> PS1Gothic:
+	var bar := 0.2
+	for i in cols + 1:
+		var x := -width * 0.5 + width * i / cols
+		box(base + Vector3(x, height * 0.5, 0), Vector3(bar, height, 0.16), 0.0, true, false)
+	for j in rows + 1:
+		var y := clampf(height * j / rows, bar * 0.6, height - bar * 0.6)
+		box(base + Vector3(0, y, 0.06), Vector3(width + bar * 1.6, bar * 1.15, 0.12), 0.0, true, false)
+		for i in cols + 1:
+			var x := -width * 0.5 + width * i / cols
+			box(base + Vector3(x, y, 0.16), Vector3(0.1, 0.1, 0.09), 0.0, true, false)
+	for i in cols:   # teeth
+		var x := -width * 0.5 + width * (i + 0.5) / cols
+		box(base + Vector3(x, 0.02, 0), Vector3(0.1, 0.34, 0.1), 0.0, true, false)
+	if chain_rise > 0.0:
+		for s: float in [-1.0, 1.0]:
+			var from := base + Vector3(s * width * 0.36, height - 0.1, 0.18)
+			box(from, Vector3(0.24, 0.3, 0.14), 0.0, true, false)
+			chain(from, from + Vector3(s * width * 0.26, chain_rise, 0), 0.0, 0.3, 0.06)
 	return self
