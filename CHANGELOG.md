@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- PS1BakedLevel: lights in the `BAKE_ONLY` group are freed once every baked level is done; baking
+  skips lights freed meanwhile.
 - PS1Water `set_wake()` (rings around something swimming under the surface), grate-shaped pools
   and solid glints, 16 lights; PS1LightShaft `cone`; PS1GrateLight `neck`; PS1StoneFace `contrast`
   and `wear`.

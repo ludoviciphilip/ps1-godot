@@ -14,6 +14,8 @@ signal baked(from_cache: bool)
 @export var cache_path := ""
 ## Lights to bake. Empty = every visible light in the scene.
 @export var lights: Array[Light3D] = []
+## Put a light in this group to use it for baking only: it is freed when all levels are baked.
+const BAKE_ONLY := "ps1_bake_only_light"
 @export_group("Vertex paint")
 ## Corners, floor/wall joints and the ground under props get darker (raycast AO, 0 = off).
 @export_range(0.0, 1.0) var ao_strength := 0.0
@@ -53,12 +55,22 @@ func _ready() -> void:
 		_paint_signature(), _paint)
 	is_baked = true
 	baked.emit(from_cache)
+	_free_bake_only_lights()
 	print("PS1BakedLevel %s: %s (%s)" % [name, "loaded from cache" if from_cache else "baked + saved", resolved_cache_path()])
 	if args.has("--ps1-bake-only"):
 		for n in get_tree().get_nodes_in_group("ps1_baked_level"):
 			if not n.is_baked:
 				return
 		get_tree().quit()
+
+## Lights in the BAKE_ONLY group leave the scene once EVERY baked level is done, because one
+## level may still be baking with a light that another one owns.
+func _free_bake_only_lights() -> void:
+	for n in get_tree().get_nodes_in_group("ps1_baked_level"):
+		if not n.is_baked:
+			return
+	for l in get_tree().get_nodes_in_group(BAKE_ONLY):
+		l.queue_free()
 
 func resolved_cache_path() -> String:
 	if cache_path != "":

@@ -161,7 +161,7 @@ static func bake_mesh(mi: MeshInstance3D, ambient: Color, lights: Array, space: 
 	var nb := xf.basis.inverse().transposed()
 	# Only the lights whose range reaches this mesh (big levels have dozens of torches).
 	var box := xf * mi.get_aabb()
-	lights = lights.filter(func(l): return _reaches(l, box))
+	lights = lights.filter(func(l): return is_instance_valid(l) and _reaches(l, box))
 	for s in src.get_surface_count():
 		var arr := src.surface_get_arrays(s)
 		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]

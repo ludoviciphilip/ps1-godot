@@ -12,6 +12,7 @@ func check(cond: bool, msg: String) -> void:
 func _ready() -> void:
 	await _test_bake()
 	await _test_bake_cache()
+	await _test_bake_only_lights()
 	_test_screen_palette()
 	_test_palette()
 	_test_lod()
@@ -523,6 +524,35 @@ func _scene_for_cache() -> Node3D:
 	mi.material_override = PS1.make(null, {})
 	root.add_child(mi)
 	return root
+
+## Two levels share a bake-only light: it must outlive the first one to finish.
+func _test_bake_only_lights() -> void:
+	var l := OmniLight3D.new()
+	l.position = Vector3(0, 1, 0)
+	l.add_to_group(PS1BakedLevel.BAKE_ONLY)
+	add_child(l)
+	var levels: Array[PS1BakedLevel] = []
+	var alive := []
+	for i in 2:
+		var lvl := PS1BakedLevel.new()
+		lvl.cache_path = "user://test_bake_only_%d.res" % i
+		lvl.lights = [l] as Array[Light3D]
+		var mi := MeshInstance3D.new()
+		mi.mesh = PlaneMesh.new()
+		lvl.add_child(mi)
+		lvl.baked.connect(func(_c): alive.append(is_instance_valid(l) and not l.is_queued_for_deletion()))
+		add_child(lvl)
+		levels.append(lvl)
+	while not (levels[0].is_baked and levels[1].is_baked):
+		await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(alive == [true, true], "bake-only light lives until the last level is baked")
+	check(not is_instance_valid(l), "bake-only light is freed afterwards")
+	PS1Bake.bake_mesh(levels[0].get_child(0), Color.WHITE, [l])   # a freed light is skipped
+	for i in 2:
+		levels[i].queue_free()
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_bake_only_%d.res" % i))
 
 func _test_bake_cache() -> void:
 	print("PS1Bake cache")
