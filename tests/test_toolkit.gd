@@ -138,6 +138,8 @@ func _test_waterworks() -> void:
 	w.clear_lights()
 	w.sheen_color = Color(0.1, 0.2, 0.1)
 	check(w.glint_count() == 0 and m.get_shader_parameter("pool_count") == 0 and m.get_shader_parameter("sheen") == Color(0.1, 0.2, 0.1), "water: lights cleared, sheen set")
+	w.set_wake(Vector3(1, 0, 2), 1.5)
+	check(m.get_shader_parameter("wake") == Vector4(1, 2, 1.5, 0), "water: wake follows a swimmer")
 	w.free()
 	var gate := PS1Gothic.new()
 	gate.surface("iron")

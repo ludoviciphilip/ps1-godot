@@ -69,6 +69,12 @@ func add_pool(at: Vector3, radius: float, color_: Color, grate := 0.0, strength 
 	_pools.append([Vector4(at.x, at.z, radius, grate), Vector4(color_.r, color_.g, color_.b, strength)])
 	_send_lights()
 
+## One moving disturbance on the surface (something swimming under it): quick bright rings around
+## `at`. Call it every frame as the thing moves; radius 0 turns it off.
+func set_wake(at: Vector3, radius: float, color_ := Color(0.4, 0.5, 0.4)) -> void:
+	_param("wake", Vector4(at.x, at.z, radius, 0.0))
+	_param("wake_color", color_)
+
 func clear_lights() -> void:
 	_glints.clear()
 	_pools.clear()

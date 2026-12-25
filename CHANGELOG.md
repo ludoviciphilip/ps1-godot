@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- PS1Water `set_wake()` (rings around something swimming under the surface), grate-shaped pools
+  and solid glints, 16 lights; PS1LightShaft `cone`; PS1GrateLight `neck`; PS1StoneFace `contrast`
+  and `wear`.
 - PS1Gothic `room()` takes `floor_surface` and `ceiling_surface`; PS1Textures `crypt_stone()` takes
   `contrast`.
 - **PS1StoneFace** (new): a colossal carved face filling the end of a tunnel, shut eyes, painted

@@ -64,6 +64,7 @@ func _ready() -> void:
 		glow.tri_away(Vector3(0, 1, 0), Vector3(0, -0.02, 0), Vector3(cos(a), 0, sin(a)) * radius + Vector3(0, -0.02, 0), Vector3(cos(b), 0, sin(b)) * radius + Vector3(0, -0.02, 0))
 	var disc := glow.build({"glow": PS1.make(PS1Textures.flat(color.lerp(Color.WHITE, 0.45)), {mode = "unlit"})}, false) as MeshInstance3D
 	disc.set_meta("ps1_no_bake", true)
+	disc.position.y = -0.09
 	add_child(disc)
 	var shaft := PS1LightShaft.new()
 	shaft.position = Vector3(0, -0.2, 0)

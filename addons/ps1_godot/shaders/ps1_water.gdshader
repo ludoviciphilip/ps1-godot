@@ -29,6 +29,8 @@ uniform vec4 pool_a[16];    // world x, z, radius, grate spacing
 uniform vec4 pool_b[16];    // color, strength
 
 uniform vec3 sheen : source_color = vec3(0.0);
+uniform vec4 wake = vec4(0.0);   // world x, z, radius (0 = off)
+uniform vec3 wake_color : source_color = vec3(0.4, 0.5, 0.4);
 
 instance uniform vec4 ps1_fade = vec4(0.0);
 
@@ -108,6 +110,14 @@ void fragment() {
 			a = body * 0.55 + ring * (1.0 - smoothstep(0.7, 1.15, r)) * 0.7;
 		}
 		lit += pool_b[i].rgb * pool_b[i].a * floor(a * 12.0 + b) / 12.0;
+	}
+	if (wake.z > 0.0) {
+		vec2 d = world_pos.xz - wake.xy;
+		float r = length(d) / wake.z;
+		if (r < 1.0) {
+			float ring = step(0.55, sin(r * 17.0 - TIME * 8.0 + sin(atan(d.y, d.x) * 3.0 + TIME * 2.0) * 1.4));
+			lit += wake_color * ring * floor((1.0 - r) * 4.0 + b) / 4.0;
+		}
 	}
 	if (color.a < b && dot(lit, lit) < 0.001) {
 		discard;
