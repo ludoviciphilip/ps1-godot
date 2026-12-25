@@ -90,7 +90,7 @@ void fragment() {
 			continue;
 		}
 		float ring = step(1.3, sin(r * 15.0 - TIME * 2.2 + sin(atan(d.y, d.x) * 5.0 + TIME) * 0.9) + ripple * 0.35);
-		float body = 1.0 - smoothstep(0.55, 1.05, r + ripple * 0.04);
+		float body = 1.0 - smoothstep(0.2, 1.1, r + ripple * 0.07);
 		float bars = 1.0;
 		if (pool_a[i].w > 0.0) {
 			vec2 warp = vec2(sin(d.y * 4.1 + TIME * 1.1), sin(d.x * 3.7 - TIME * 0.9)) * 0.22;

@@ -1431,10 +1431,10 @@ func grave_marker(base: Vector3, kind := &"arch", width := 0.6, height := 1.0, r
 ## toothed foot, and two chains from its upper corners up and outwards by `chain_rise` metres
 ## (0 = none). Give the node the current surface as rusty iron. Visual only: no colliders.
 func sluice_gate(base: Vector3, width := 3.2, height := 4.5, cols := 4, rows := 5, chain_rise := 3.5) -> PS1Gothic:
-	var bar := 0.2
+	var bar := maxf(0.2, width * 0.062)
 	for i in cols + 1:
 		var x := -width * 0.5 + width * i / cols
-		box(base + Vector3(x, height * 0.5, 0), Vector3(bar, height, 0.16), 0.0, true, false)
+		box(base + Vector3(x, height * 0.5, 0), Vector3(bar, height, 0.2), 0.0, true, false)
 	for j in rows + 1:
 		var y := clampf(height * j / rows, bar * 0.6, height - bar * 0.6)
 		box(base + Vector3(0, y, 0.06), Vector3(width + bar * 1.6, bar * 1.15, 0.12), 0.0, true, false)
