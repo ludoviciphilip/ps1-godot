@@ -72,6 +72,7 @@ func _ready() -> void:
 	_test_ruins()
 	await _test_crypt_decor()
 	await _test_pool()
+	_test_hoard()
 	print("RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(1 if _fails else 0)
 
@@ -2114,3 +2115,41 @@ func _test_door_sockets() -> void:
 	loaded.free()
 	seq.free()
 	PS1Events.reset()
+
+func _test_hoard() -> void:
+	print("PS1Hoard")
+	var a := PS1Hoard.new()
+	var wicks := a.hoard(Vector3.ZERO, 10.0, 6.0, 3.0, 5, 3.6, 4.6)
+	var b := PS1Hoard.new()
+	var again := b.hoard(Vector3.ZERO, 10.0, 6.0, 3.0, 5, 3.6, 4.6)
+	check(wicks.size() > 8 and wicks == again and _verts(a) == _verts(b), "hoard: deterministic per seed, with candles")
+	var box := a.mesh().get_aabb()
+	check(box.size.x > 8.0 and box.end.y > 5.0 and box.end.y < 8.0 and box.position.z > -1.0 and box.end.z < 5.0, "hoard: keeps to its width, height and depth (%s)" % box)
+	var body := a.build({}, true)
+	var shapes := body.find_children("*", "CollisionShape3D", true, false)
+	var blocked := false
+	for c: CollisionShape3D in shapes:
+		var bs := c.shape as BoxShape3D
+		if bs and absf(c.position.x) - bs.size.x * 0.5 < 1.75:
+			blocked = true
+	check(shapes.size() > 2 and not blocked, "hoard: the slope collides, the arched gap stays free")
+	body.free()
+	check(PS1Hoard.gap_half(1.0, 3.6, 4.6) == 1.8 and PS1Hoard.gap_half(4.0, 3.6, 4.6) < 1.8 and PS1Hoard.gap_half(5.0, 3.6, 4.6) == 0.0,
+		"hoard: pointed gap")
+	var solid := PS1Hoard.new()
+	solid.hoard(Vector3.ZERO, 6.0, 3.0, 2.0, 2, 0.0, 0.0, 1.0, false)
+	var none := solid.build({}, true)
+	check(none.find_children("*", "CollisionShape3D", true, false).is_empty(), "hoard: collide = false adds no body shapes")
+	none.free()
+	var d := PS1Hoard.new()
+	d.surface("stone")
+	d.broken_shaft(Vector3(0, 8, 0), 2.0, 3.0, 4)
+	d.rat_hole(Vector3(3, 0, 0), Vector3.LEFT, 1.1, 2)
+	d.hanging(Vector3(0, 7, 0), 3.0, 0.09, 6)
+	var m := d.mesh()
+	var names := PackedStringArray()
+	for i in m.get_surface_count():
+		names.append(m.surface_get_name(i))
+	var whole := m.get_aabb()
+	check(whole.end.y > 10.9 and whole.position.y > -0.3 and _tris(d, "tail") > 30 and _tris(d, "glow") > 8 and _tris(d, "dark") > 6,
+		"den: shaft, hole and tail")

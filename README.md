@@ -512,6 +512,26 @@ It is an instance uniform: materials are not duplicated, material swaps (tints, 
 `PS1.flash()` is independent, and meshes attached later (weapon, shield, crown) are lit too.
 Pick the color of the area's ambient light; around 0.3 to 0.7 strength stays subtle.
 
+## Hoards and dens (PS1Hoard)
+
+A mountain of lost things for a lair, an attic or a collapsed storeroom. It is a `PS1Crypt`, so
+vaults, columns and candles share the same builder.
+
+```gdscript
+var g := PS1Hoard.new()
+# base = floor point against the wall; width, height, depth; seed; arched gap (width, height)
+var wicks := g.hoard(Vector3(0, 0, -12), 20.0, 8.0, 4.0, 7, 4.4, 5.6)
+g.surface("stone")
+g.broken_shaft(Vector3(0, 9, -4), 2.0, 3.0)          # "glow" = the sky up there
+g.rat_hole(Vector3(-10, 0, -4), Vector3.RIGHT)       # "dark" = the hole
+g.hanging(Vector3(2, 8, -6), 3.0, 0.09, 5)           # a tail ("tail" surface)
+add_child(g.build(materials))                        # wood brass iron bone wax canvas leather heap
+```
+
+`hoard()` returns the candle wick positions: put flames and lights on the few you want lit. The
+slope collides only where it stands above the knee; the gap stays free. Single things:
+`lost_chair()`, `lost_portrait()`, `lost_bell()`, `spoon()`, `shoe()`, `long_bone()`, `skull()`, `crate()`.
+
 ## Crypts (PS1Crypt)
 
 `PS1Crypt` is a `PS1Gothic` with the pieces of an underground tomb hall, so one builder mixes
