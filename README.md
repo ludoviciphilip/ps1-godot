@@ -529,6 +529,7 @@ g.hanging(Vector3(2, 8, -6), 3.0, 0.09, 5)           # a tail ("tail" surface)
 add_child(g.build(materials))                        # wood brass iron bone wax canvas leather heap
 ```
 
+`item_scale` makes the things bigger and fewer, `candle_rate` sets how many get candles.
 `hoard()` returns the candle wick positions: put flames and lights on the few you want lit. The
 slope collides only where it stands above the knee; the gap stays free. Single things:
 `lost_chair()`, `lost_portrait()`, `lost_bell()`, `spoon()`, `shoe()`, `long_bone()`, `skull()`, `crate()`.
