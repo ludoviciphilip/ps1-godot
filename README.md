@@ -293,6 +293,38 @@ bd.add_mesh(castle.mesh(), Transform3D(Basis(), Vector3(0, 8, -125)), 0.15)   # 
 
 Demo: `demo/gothic_demo.tscn`.
 
+### Painted vistas: PS1Vista
+
+A colossal landmark and a misty valley in a few draw calls, past the camera's far plane (no
+lights, no fog, never reached):
+
+```gdscript
+var vista := PS1Vista.new()
+vista.mist_color = Color(0.34, 0.43, 0.61)      # match your sky's horizon
+add_child(vista)
+vista.mist_sea(-13.0)
+vista.cathedral(0.0, 400.0, 12.0)               # bearing 0 = -Z, rose window 12 degrees up
+vista.valley(180.0, 400.0)                      # south: bridges, keeps, ember horizon
+vista.mountains(520.0, 4.0, 0.55, 3, [135, 225])
+```
+
+`cathedral()` takes `{ash, halo, width, height, aura, wind}`; `valley()` takes
+`{ember, mountains, relief, mist_color}`. Your own shapes: build them with `PS1Silhouette`
+(`rect`, `poly`, `lancet`, `spire`, `arches`, `ridge`, `crag`, `ruin_tower`...) and
+`vista.add_sheet(shape, vista.facing(bearing, distance), color, order)`; bigger `order` draws in
+front. If your camera looks down, keep walls low and put the landmark's focal point just above
+them.
+
+For the ruins in the foreground, `PS1Gothic` has `broken_wall()`, `ruin_arch()` and
+`gnarled_tree()`. A fire on a baked floor gets `PS1LightPool`:
+
+```gdscript
+var pool := PS1LightPool.new()
+pool.radius = 5.0
+pool.position = fire_position + Vector3(0, 0.02, 0)
+add_child(pool)
+```
+
 ## Creatures, cave-ins and sewers
 
 **PS1Creature** builds low-poly creatures from a body plan (body segments, leg pairs, head,

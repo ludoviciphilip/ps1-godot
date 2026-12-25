@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- **PS1Vista** (new): painted far scenery drawn past the far plane: `cathedral()` (a colossal
+  ruined church with a burning rose window, gable, spires, flying buttresses, mist at its feet and
+  ash on the wind), `valley()` (mountains, an ember horizon line, bridges and ruined keeps in
+  layers that sink into mist), `mountains()`, `mist_sea()`, `fog_bank()`, `ash()`, `add_sheet()`.
+- **PS1Silhouette** (new): flat 2D shapes for those sheets: ragged walls, spires, pinnacles,
+  bridges on pointed arches, crags, ridges, ruined towers, rose rings.
+- **PS1LightPool** (new): banded additive light on a floor, for fires on baked levels.
+- PS1Gothic: `broken_wall()`, `ruin_arch()`, `gnarled_tree()`.
+- PS1Textures: `great_flags()` courtyard paving.
+- PS1Sky: `clouds_color` and `horizon_height` exports.
 - **PS1CryptMap** (new): a grid floor plan becomes a vaulted crypt shell: floor, walls, pointed
   doorways, burial niches recessed into walls, plinths/cornices/pilasters, rib vaults over rooms,
   barrel vaults over corridors, step walls between ceiling heights, camera ceiling colliders, and

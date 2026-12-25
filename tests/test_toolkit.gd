@@ -62,6 +62,9 @@ func _ready() -> void:
 	await _test_rim()
 	_test_crypt_paint()
 	await _test_crypt_map()
+	_test_silhouette()
+	await _test_far_vista()
+	_test_ruins()
 	print("RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(1 if _fails else 0)
 
@@ -1650,3 +1653,70 @@ func _test_crypt_map() -> void:
 	s.rune_stele(Vector3.ZERO)
 	check(s._shapes.size() == 1 and absf(s.mesh().get_aabb().end.y - 2.4) < 0.05 and "groove" in s.surface_names, "crypt: rune stele, carved, one collider")
 	kit.queue_free()
+
+func _test_silhouette() -> void:
+	var s := PS1Silhouette.new()
+	s.rect(-2, 0, 2, 4)
+	check(s.triangle_count() == 2 and absf(s.mesh().get_aabb().size.x - 4.0) < 0.01 and absf(s.mesh().get_aabb().size.y - 4.0) < 0.01, "silhouette: rect")
+	var a := PS1Silhouette.new()
+	a.arches(0, 100, 30, 16, 4, -10)
+	var box := a.mesh().get_aabb()
+	check(box.position.y <= -10.0 + 0.01 and box.end.y > 30.0 and box.size.x >= 90.0, "silhouette: bridge spans its length, piers reach the bottom")
+	var broken := PS1Silhouette.new()
+	broken.arches(0, 100, 30, 16, 4, -10, PackedInt32Array([2]))
+	check(broken.triangle_count() < a.triangle_count(), "silhouette: a fallen bay removes stone")
+	var r1 := PS1Silhouette.new()
+	r1.ridge(-50, 50, 10, 4, -20, 12, 5).ruin_tower(0, 0, 8, 30, 3).crag(20, 5, 6, 20, -30, 2).spire(0, 0, 4, 12)
+	var r2 := PS1Silhouette.new()
+	r2.ridge(-50, 50, 10, 4, -20, 12, 5).ruin_tower(0, 0, 8, 30, 3).crag(20, 5, 6, 20, -30, 2).spire(0, 0, 4, 12)
+	check(r1.mesh().get_aabb() == r2.mesh().get_aabb() and not r1.is_empty(), "silhouette: deterministic per seed")
+
+func _test_far_vista() -> void:
+	var v := PS1Vista.new()
+	add_child(v)
+	var f := v.facing(90.0, 100.0)
+	check(f.origin.distance_to(Vector3(100, 0, 0)) < 0.01 and f.basis.z.dot(Vector3(-1, 0, 0)) > 0.99, "vista: bearing 90 is +X, facing back")
+	check(absf(v.height_at(45.0, 10.0) - (v.eye + 10.0)) < 0.01, "vista: height from elevation")
+	var church := v.cathedral(0.0, 400.0, 12.0)
+	var glows := 0
+	var ashes := 0
+	var all_far := true
+	for n in church.get_children():
+		all_far = all_far and n.has_meta("ps1_no_bake") and n.has_meta("ps1_no_audit")
+		if n is MultiMeshInstance3D:
+			ashes += 1
+		elif (n.material_override as ShaderMaterial).get_shader_parameter("emission") == 1.0:
+			glows += 1
+	check(church.name == "Cathedral" and church.get_child_count() > 12 and glows >= 2 and ashes == 3 and all_far, "vista: cathedral in layers, lit rose, ash, not baked or audited")
+	var dry := v.cathedral(180.0, 400.0, 12.0, 1.0, 1, {ash = 0})
+	check(dry.find_children("*", "MultiMeshInstance3D", false, false).is_empty(), "vista: ash can be turned off")
+	var low := v.valley(180.0, 400.0, 2)
+	var high := v.valley(0.0, 400.0, 2, {ember = 0.0, mountains = false})
+	check(low.get_child_count() > high.get_child_count() + 2 and high.get_child_count() > 8, "vista: valley layers, horizon line and mountains optional")
+	var before := v.get_child_count()
+	v.mountains(500.0, 4.0, 0.4, 1, [135, 225])
+	check(v.get_child_count() - before == 7, "vista: mountains skip the valley's arc")
+	check(v.mist_sea(-12.0).position.y == -12.0, "vista: mist sea")
+	var pool := PS1LightPool.new()
+	pool.radius = 3.0
+	pool.strength = 0.5
+	add_child(pool)
+	check(absf(pool.mesh.get_aabb().size.x - 6.0) < 0.01 and pool.has_meta("ps1_no_bake") and (pool.material_override as ShaderMaterial).get_shader_parameter("strength") == 0.5, "light pool: size, strength, not baked")
+	await get_tree().process_frame
+	v.queue_free()
+	pool.queue_free()
+
+func _test_ruins() -> void:
+	var g := PS1Gothic.new()
+	g.broken_wall(Vector3.ZERO, 4.5, 3.0, 0.8, 0.0, 4)
+	check(g._shapes.size() >= 5 and g.mesh().get_aabb().end.y <= 3.5 and g.mesh().get_aabb().size.x >= 4.4, "ruins: broken wall collides and stays under its height")
+	var whole := PS1Gothic.new()
+	whole.ruin_arch(Vector3.ZERO, 3.0, 2.5, 0.8)
+	var half := PS1Gothic.new()
+	half.ruin_arch(Vector3.ZERO, 3.0, 2.5, 0.8, 0.0, 0.5)
+	check(whole.mesh().surface_get_array_len(0) > half.mesh().surface_get_array_len(0), "ruins: a broken arch has less stone")
+	check(whole._shapes.size() == 4 and whole.mesh().get_aabb().end.y > 2.5 + 2.5, "ruins: arch over two piers, only piers collide")
+	var t := PS1Gothic.new()
+	t.gnarled_tree(Vector3.ZERO, 6.0, 2)
+	check(t._shapes.size() == 1 and t.mesh().get_aabb().size.y > 4.0, "ruins: gnarled tree with a solid trunk")
+	check(PS1Textures.great_flags().get_width() == 128, "ruins: courtyard flagstones")
