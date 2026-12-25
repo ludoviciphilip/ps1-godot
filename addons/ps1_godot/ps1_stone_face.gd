@@ -40,6 +40,12 @@ extends MeshInstance3D
 	set(v): tears = v; _rebuild()
 @export var tear_color := Color(0.62, 0.86, 0.7):
 	set(v): tear_color = v; _rebuild()
+## Strength of the painted light and shadow (1 = as carved; more reads from farther away).
+@export var contrast := 1.0:
+	set(v): contrast = v; _rebuild()
+## 0..1: more cracks, chips, and a ragged dark gap where the head comes away from the wall.
+@export var wear := 0.0:
+	set(v): wear = v; _rebuild()
 @export var seed_ := 7:
 	set(v): seed_ = v; _rebuild()
 ## Box colliders for the stone beside the mouth (the mouth itself is always free).
@@ -192,16 +198,24 @@ func _paint(x: float, y: float, cracks: Array) -> Color:
 	# the rock around the head falls into shadow, so the face has an outline
 	var oval := _oval(x, y)
 	var high := smoothstep(mouth_corner * 0.6, mouth_corner * 1.2, y)
-	var k := lerpf(1.0, 0.28, smoothstep(0.93, 1.0, oval))
-	k = lerpf(k, 0.62, _bump((oval - 1.09) / 0.05) * high)
+	# with wear the outline breaks up and a black gap opens where the head comes loose
+	var ragged := oval + _noise.get_noise_2d(x * 7.0 + 9.0, y * 7.0) * 0.07 * wear
+	var k := lerpf(1.0, 0.28, smoothstep(0.93, 1.0, ragged))
+	k = lerpf(k, 0.62, _bump((ragged - 1.09) / 0.05) * high)
+	k *= 1.0 - 0.85 * wear * _bump((ragged - 1.01) / 0.028) * high
+	# chips knocked out of the stone
+	k *= 1.0 - 0.45 * wear * smoothstep(0.34, 0.46, _noise.get_noise_2d(x * 11.0 + 31.0, y * 11.0))
+	col = Color(maxf(0.0, (col.r - 0.95) * contrast + 0.95), maxf(0.0, (col.g - 0.95) * contrast + 0.95), maxf(0.0, (col.b - 0.95) * contrast + 0.95))
 	return Color(col.r * k, col.g * k, col.b * k)
 
 func _crack_lines() -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	var out := []
-	for i in 4:
+	for i in 4 + int(round(wear * 9.0)):
 		var p := Vector2(rng.randf_range(-0.6, 0.6) * width * 0.5, rng.randf_range(mouth_height + (height - mouth_height) * 0.55, height * 0.95))
+		if i >= 4:   # worn: cracks over cheeks and sides too
+			p = Vector2(rng.randf_range(-0.9, 0.9) * width * 0.5, rng.randf_range(mouth_height * 0.8, height * 0.9))
 		var line := PackedVector2Array([p])
 		for k in 5:
 			p += Vector2(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.42, -0.1))
