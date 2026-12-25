@@ -14,8 +14,9 @@ class_name PS1Hoard
 extends PS1Crypt
 
 const THINGS := ["chair", "portrait", "bell", "spoon", "shoe", "bone", "skull", "crate"]
-## How often each thing turns up (same order as THINGS).
-const WEIGHTS := [3.0, 3.0, 1.4, 1.6, 2.2, 3.0, 1.2, 2.6]
+
+## How often each thing turns up in hoard() (same order as THINGS).
+var weights := PackedFloat32Array([3.0, 3.0, 1.4, 1.6, 2.2, 3.0, 1.2, 2.6])
 
 func _init() -> void:
 	super()
@@ -140,11 +141,11 @@ func _thing(kind: String, at: Transform3D, rng: RandomNumberGenerator) -> void:
 
 func _pick(rng: RandomNumberGenerator) -> String:
 	var total := 0.0
-	for w: float in WEIGHTS:
+	for w: float in weights:
 		total += w
 	var r := rng.randf() * total
 	for i in THINGS.size():
-		r -= WEIGHTS[i]
+		r -= weights[i]
 		if r <= 0.0:
 			return THINGS[i]
 	return THINGS[-1]
@@ -167,7 +168,7 @@ static func hoard_front(x: float, y: float, width: float, height: float, depth: 
 static func gap_half(y: float, gap_width: float, gap_height: float) -> float:
 	if gap_width <= 0.0 or y >= gap_height:
 		return 0.0
-	var spring := gap_height * 0.62
+	var spring := gap_height * 0.5
 	if y <= spring:
 		return gap_width * 0.5
 	var t := (y - spring) / (gap_height - spring)
@@ -252,8 +253,10 @@ func hoard(base: Vector3, width: float, height: float, depth: float, seed_ := 1,
 			var h := hoard_height(mx, width, height)
 			if h < 0.6:
 				continue
-			var z := maxf(hoard_front(mx, 0.5, width, height, depth), 0.3)
-			_col(Vector3(mx, 1.3, z * 0.5), Vector3(x1 - x0, 2.6, z))
+			# a little in front of the slope and as tall as the head, so a camera stays out of it
+			var z := hoard_front(mx, 0.5, width, height, depth) + 0.35
+			var tall := clampf(h, 2.6, 3.6)
+			_col(Vector3(mx, tall * 0.5, z * 0.5), Vector3(x1 - x0, tall, z))
 	_cur = prev
 	xform = old
 	return wicks
@@ -309,7 +312,7 @@ func _hoard_arch(width: float, height: float, depth: float, gap_w: float, gap_h:
 		var pts := PackedVector3Array()
 		for k in 17:
 			var t := k / 16.0
-			var y := gap_h * (1.0 - absf(2.0 * t - 1.0))
+			var y := gap_h * sin(PI * t)
 			var x := (gap_half(minf(y, gap_h - 0.01), gap_w, gap_h) + grow) * (-1.0 if t <= 0.5 else 1.0)
 			var yy := y + (grow if y > gap_h * 0.6 else 0.0)
 			pts.append(Vector3(x, yy, hoard_front(x, minf(yy, hoard_height(x, width, height) - 0.3), width, height, depth) + 0.05 - ring * 0.1))
@@ -320,7 +323,7 @@ func _hoard_arch(width: float, height: float, depth: float, gap_w: float, gap_h:
 				continue
 			_cur = "wood" if (k + ring) % 3 != 0 else "bone"
 			var over := (b - a).normalized() * 0.14
-			limb(a - over, b + over, 0.11 - ring * 0.025, 0.09 - ring * 0.02, 4)
+			limb(a - over, b + over, 0.17 - ring * 0.05, 0.15 - ring * 0.045, 5)
 			if ring == 1 and k % 3 == 1:
 				_thing(_pick(rng), Transform3D(Basis.from_euler(Vector3(0, 0, rng.randf_range(-1.0, 1.0))), a + Vector3(0, 0.15, 0.1)), rng)
 
