@@ -12,6 +12,7 @@ class_name PS1LightShaft
 extends Node3D
 
 const SHADER := preload("res://addons/ps1_godot/shaders/ps1_shaft.gdshader")
+const CONE_SHADER := preload("res://addons/ps1_godot/shaders/ps1_shaft_cone.gdshader")
 
 @export var to := Vector3(0, -5, 0):
 	set(v): to = v; _rebuild()
@@ -26,6 +27,10 @@ const SHADER := preload("res://addons/ps1_godot/shaders/ps1_shaft.gdshader")
 ## Sheets of light across the beam (more = fuller).
 @export_range(1, 6) var sheets := 3:
 	set(v): sheets = v; _rebuild()
+## A smooth round cone instead of crossed sheets (top_size.x and bottom_size.x are its
+## diameters): for a beam from a round opening.
+@export var cone := false:
+	set(v): cone = v; _rebuild()
 ## Motes alive in the beam (0 = none).
 @export_range(0, 200) var motes := 40:
 	set(v): motes = v; _rebuild()
@@ -43,9 +48,9 @@ func _rebuild() -> void:
 			n.queue_free()
 	_built.clear()
 	var mi := MeshInstance3D.new()
-	mi.mesh = beam_mesh(to, top_size, bottom_size, sheets)
+	mi.mesh = cone_mesh(to, top_size.x * 0.5, bottom_size.x * 0.5) if cone else beam_mesh(to, top_size, bottom_size, sheets)
 	var m := ShaderMaterial.new()
-	m.shader = SHADER
+	m.shader = CONE_SHADER if cone else SHADER
 	m.set_shader_parameter("color", color)
 	m.set_shader_parameter("intensity", intensity)
 	mi.material_override = m
@@ -89,6 +94,21 @@ func _rebuild() -> void:
 			p.burst(1)
 			p._age[p._alive - 1] = p.lifetime * k / p.amount
 		_built.append(p)
+
+## Open truncated cone from radius `top` at the origin to radius `bottom` at `to`, smooth normals.
+static func cone_mesh(to_: Vector3, top: float, bottom: float, sides := 16, rows := 5) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in sides:
+		for j in rows:
+			for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)]:
+				var u := float(i + q.x) / sides
+				var v := float(j + q.y) / rows
+				var dir := Vector3(cos(u * TAU), 0, sin(u * TAU))
+				st.set_uv(Vector2(u, v))
+				st.set_normal(dir)
+				st.add_vertex(to_ * v + dir * lerpf(top, bottom, v))
+	return st.commit()
 
 ## Crossed sheets inside the frustum from `top` at the origin to `bottom` at `to`; UV.y = 0 at
 ## the opening, 1 at the foot.

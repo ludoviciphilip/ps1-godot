@@ -16,6 +16,9 @@ extends Node3D
 @export_range(0.0, 1.0) var intensity := 0.22
 ## Width of the beam relative to the grate.
 @export var width := 1.0
+## A stone neck from the grate up to the ceiling, metres (0 = none): hang the grate lower so the
+## camera sees it.
+@export var neck := 0.0
 ## Spot light energy (0 = no light).
 @export var energy := 1.6
 @export var motes := 24
@@ -36,6 +39,14 @@ func _ready() -> void:
 		var pb := Vector3(cos(b), 0, sin(b))
 		g.quad_toward(Vector3(0, -3, 0), pa * radius * 1.34, pb * radius * 1.34, pb * radius + Vector3(0, -0.14, 0), pa * radius + Vector3(0, -0.14, 0))
 		g.quad_toward((pa + pb) * radius * 0.5 * 0.2, pa * radius + Vector3(0, -0.14, 0), pb * radius + Vector3(0, -0.14, 0), pb * radius, pa * radius)
+	if neck > 0.0:
+		for i in n:
+			var a := TAU * i / n
+			var b := TAU * (i + 1) / n
+			var pa := Vector3(cos(a), 0, sin(a)) * radius * 1.34
+			var pb := Vector3(cos(b), 0, sin(b)) * radius * 1.34
+			var up := Vector3(0, neck, 0)
+			g.quad_toward(Vector3.ZERO, pa, pb, pb * 0.94 + up, pa * 0.94 + up)
 	g.surface("iron")
 	for k in range(-2, 3):
 		var t := k * radius * 0.36
@@ -57,8 +68,9 @@ func _ready() -> void:
 	var shaft := PS1LightShaft.new()
 	shaft.position = Vector3(0, -0.2, 0)
 	shaft.to = Vector3(0, -drop + 0.2, 0)
+	shaft.cone = true
 	shaft.top_size = Vector2.ONE * radius * 1.5 * width
-	shaft.bottom_size = Vector2.ONE * radius * 2.6 * width
+	shaft.bottom_size = Vector2.ONE * radius * 3.2 * width
 	shaft.color = color
 	shaft.intensity = intensity
 	shaft.motes = motes

@@ -122,6 +122,9 @@ func _test_waterworks() -> void:
 	add_child(g)
 	await get_tree().process_frame
 	check(g.light != null and g.light.spot_range > 5.0 and g.find_children("*", "CollisionShape3D", true, false).is_empty(), "grate light: casts a spot, no collision")
+	var cm2 := PS1LightShaft.cone_mesh(Vector3(0, -4, 0), 0.5, 1.5)
+	var box2 := cm2.get_aabb()
+	check(absf(box2.position.y + 4.0) < 0.01 and absf(box2.size.x - 3.0) < 0.05, "light shaft: cone mesh from the opening to the foot")
 	g.free()
 	var w := PS1Water.new()
 	w.size = Vector2(4, 4)
@@ -131,7 +134,7 @@ func _test_waterworks() -> void:
 		w.add_pool(Vector3(i, 0, 0), 1.0, Color.WHITE, 0.5)
 	w.add_glint(Vector3.ZERO, Color.WHITE)
 	var m := w.material_override as ShaderMaterial
-	check(w.glint_count() == 8 and w.pool_count() == 8 and m.get_shader_parameter("glint_count") == 8 and m.get_shader_parameter("pool_count") == 8, "water: glints and pools, capped at MAX_LIGHTS")
+	check(w.glint_count() == PS1Water.MAX_LIGHTS and w.pool_count() == PS1Water.MAX_LIGHTS and m.get_shader_parameter("glint_count") == PS1Water.MAX_LIGHTS and m.get_shader_parameter("pool_count") == PS1Water.MAX_LIGHTS, "water: glints and pools, capped at MAX_LIGHTS")
 	w.clear_lights()
 	w.sheen_color = Color(0.1, 0.2, 0.1)
 	check(w.glint_count() == 0 and m.get_shader_parameter("pool_count") == 0 and m.get_shader_parameter("sheen") == Color(0.1, 0.2, 0.1), "water: lights cleared, sheen set")

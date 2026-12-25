@@ -42,21 +42,22 @@ extends MeshInstance3D
 		_param("water_tex", v)
 
 ## Most streaks / pools one surface can carry.
-const MAX_LIGHTS := 8
+const MAX_LIGHTS := 16
 
 var _mat: ShaderMaterial
-var _glints: Array = []   # [Vector4(pos, width), Color(rgb, strength)]
+var _glints: Array = []   # [Vector4(pos, width), Color(rgb, strength), follow, solid]
 var _pools: Array = []    # [Vector4(x, z, radius, grate), Color(rgb, strength)]
 
 ## A broken streak of reflected light: `source` is the world position of a lamp, a lit doorway...
 ## The streak lies between it and the camera and follows the view, like a real reflection.
 ## `follow` < 1 holds it to the source's own X line instead (0 = fixed along Z): for a narrow
 ## channel, where a true reflection seen from the bank would fall on the floor, not the water.
-func add_glint(source: Vector3, color_: Color, width := 0.3, strength := 1.0, follow := 1.0) -> void:
+## `solid` > 0 draws it longer and less broken, up to a continuous bright streak at 1.
+func add_glint(source: Vector3, color_: Color, width := 0.3, strength := 1.0, follow := 1.0, solid := 0.0) -> void:
 	if _glints.size() >= MAX_LIGHTS:
 		push_warning("PS1Water: at most %d glints" % MAX_LIGHTS)
 		return
-	_glints.append([Vector4(source.x, source.y, source.z, width), Vector4(color_.r, color_.g, color_.b, strength), clampf(follow, 0.0, 1.0)])
+	_glints.append([Vector4(source.x, source.y, source.z, width), Vector4(color_.r, color_.g, color_.b, strength), clampf(follow, 0.0, 1.0), clampf(solid, 0.0, 1.0)])
 	_send_lights()
 
 ## A bright patch where light falls on the surface (world x/z), with slow rings. `grate` > 0
@@ -94,9 +95,13 @@ func _send_lights() -> void:
 		_param(set_[0] + "_count", list.size())
 	var follow := PackedFloat32Array()
 	follow.resize(MAX_LIGHTS)
+	var solid := PackedFloat32Array()
+	solid.resize(MAX_LIGHTS)
 	for i in _glints.size():
 		follow[i] = _glints[i][2]
+		solid[i] = _glints[i][3]
 	_param("glint_follow", follow)
+	_param("glint_solid", solid)
 
 func _ready() -> void:
 	_mat = ShaderMaterial.new()

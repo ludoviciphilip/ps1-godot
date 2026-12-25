@@ -20,12 +20,13 @@ uniform float emission_energy = 0.0;
 
 // Reflected streaks and pools of light (PS1Water.add_glint / add_pool).
 uniform int glint_count = 0;
-uniform vec4 glint_a[8];   // world position, width
-uniform vec4 glint_b[8];   // color, strength
-uniform float glint_follow[8];
+uniform vec4 glint_a[16];   // world position, width
+uniform vec4 glint_b[16];   // color, strength
+uniform float glint_follow[16];
+uniform float glint_solid[16];
 uniform int pool_count = 0;
-uniform vec4 pool_a[8];    // world x, z, radius, grate spacing
-uniform vec4 pool_b[8];    // color, strength
+uniform vec4 pool_a[16];    // world x, z, radius, grate spacing
+uniform vec4 pool_b[16];    // color, strength
 
 uniform vec3 sheen : source_color = vec3(0.0);
 
@@ -75,12 +76,15 @@ void fragment() {
 		float reach = max(length(dir), 0.001);
 		dir /= reach;
 		vec2 d = world_pos.xz - mirror;
-		float along = dot(d, dir) / (1.5 + reach * 0.3);
+		float solid = glint_solid[i];
+		float along = dot(d, dir) / ((1.0 + reach * 0.2) * (1.0 + solid * 1.4));
 		float wobble = sin(world_pos.z * 5.0 + TIME * 2.1) * 0.35 + sin(world_pos.z * 13.0 - TIME * 3.0) * 0.2;
 		// narrow close to the camera, so a near reflection never turns into a blob
 		float near = clamp(length(world_pos.xz - cam.xz) / 11.0, 0.6, 1.0);
-		float across = (d.x * dir.y - d.y * dir.x) / (glint_a[i].w * near) + wobble;
-		float g = exp(-across * across) * exp(-along * along) * step(-0.3, ripple);
+		float across = (d.x * dir.y - d.y * dir.x) / (glint_a[i].w * near) + wobble * (1.0 - solid * 0.55);
+		// broken by finer ripples; never fully off, so the gaps do not read as black holes
+		float fine = sin(world_pos.z * 17.0 + sin(world_pos.x * 7.0 + TIME) * 1.7 - TIME * 2.6);
+		float g = exp(-across * across) * exp(-along * along) * mix(mix(0.25, 1.0, step(-0.3, fine)), 1.0, solid * 0.7);
 		lit += glint_b[i].rgb * glint_b[i].a * floor(g * 4.0 + b) / 4.0;
 	}
 	for (int i = 0; i < pool_count; i++) {
@@ -89,16 +93,21 @@ void fragment() {
 		if (r >= 1.15) {
 			continue;
 		}
-		float ring = step(1.3, sin(r * 15.0 - TIME * 2.2 + sin(atan(d.y, d.x) * 5.0 + TIME) * 0.9) + ripple * 0.35);
-		float body = 1.0 - smoothstep(0.2, 1.1, r + ripple * 0.07);
-		float bars = 1.0;
+		float a;
 		if (pool_a[i].w > 0.0) {
-			vec2 warp = vec2(sin(d.y * 4.1 + TIME * 1.1), sin(d.x * 3.7 - TIME * 0.9)) * 0.22;
+			// the grate projected on the water: bright squares between dark bars, gently wavy
+			vec2 warp = vec2(sin(d.y * 2.3 + TIME * 1.1), sin(d.x * 2.1 - TIME * 0.9)) * 0.11;
 			vec2 c = abs(fract(d / pool_a[i].w + warp) - 0.5);
-			bars = max(c.x, c.y) > 0.43 ? 0.6 : 1.0;
+			float bar = smoothstep(0.3, 0.45, max(c.x, c.y));
+			float body = 1.0 - smoothstep(0.3, 1.05, r);
+			float caustic = step(0.94, sin(d.x * 3.3 + sin(d.y * 2.7 + TIME) * 1.8 + TIME * 0.6) * sin(d.y * 1.9 - TIME * 0.4));
+			a = body * (1.0 - bar * 0.82) * 0.8 + body * caustic * 0.55;
+		} else {
+			float ring = step(1.3, sin(r * 15.0 - TIME * 2.2 + sin(atan(d.y, d.x) * 5.0 + TIME) * 0.9) + ripple * 0.35);
+			float body = 1.0 - smoothstep(0.2, 1.1, r + ripple * 0.07);
+			a = body * 0.55 + ring * (1.0 - smoothstep(0.7, 1.15, r)) * 0.7;
 		}
-		float a = body * bars * 0.55 + ring * (1.0 - smoothstep(0.7, 1.15, r)) * 0.7;
-		lit += pool_b[i].rgb * pool_b[i].a * floor(a * 5.0 + b) / 5.0;
+		lit += pool_b[i].rgb * pool_b[i].a * floor(a * 12.0 + b) / 12.0;
 	}
 	if (color.a < b && dot(lit, lit) < 0.001) {
 		discard;
