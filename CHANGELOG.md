@@ -11,6 +11,20 @@
 - PS1Gothic: `broken_wall()`, `ruin_arch()`, `gnarled_tree()`.
 - PS1Textures: `great_flags()` courtyard paving.
 - PS1Sky: `clouds_color` and `horizon_height` exports.
+- PS1Gothic: quads are built without per vertex lambdas (same mesh, faster level loading).
+- **PS1CryptDecor** (new, extends PS1Crypt; `PS1CryptKit.piece()` now returns it): set dressing
+  that gives each part of a crypt its own face: `rubble()`, `block()` (tilted debris),
+  `ceiling_breach()`, `root_arch()`, `fungi()`, `skull()` / `skull_wall()` / `skull_heap()`,
+  `embers()`, `stain()` (flat soot, moss, dust and crack decals), `litter()` (floor wear under
+  6 cm), `reliquary()` + `reliquary_lid()` (stone chest) and `memorial()` (guards' stone).
+- **PS1Pool** (new): ankle-deep still water over a floor that mirrors up to 24 flames, worked out
+  per pixel and broken by ripples. Visual only.
+- PS1CryptKit: materials `earth`, `soot`, `scorch`, `moss`, `dust`, `crack`, `fungus`, `ember`;
+  `add()` takes per piece material overrides; `torch()` takes a light color; `merge()` joins still
+  pieces into one mesh per block and material, `cull_far()` stops drawing far flames and lights
+  and puts far particles to sleep, `drop_accent_lights()` switches off tiny lights once baked.
+- PS1Crypt: `ash_drift()` takes a surface name (earth, sand...).
+- PS1Textures: `earth()` and `stain(kind, color, seed)` (dithered cutout decals).
 - **PS1CryptMap** (new): a grid floor plan becomes a vaulted crypt shell: floor, walls, pointed
   doorways, burial niches recessed into walls, plinths/cornices/pilasters, rib vaults over rooms,
   barrel vaults over corridors, step walls between ceiling heights, camera ceiling colliders, and

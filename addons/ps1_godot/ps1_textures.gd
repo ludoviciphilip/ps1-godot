@@ -623,3 +623,61 @@ static func wax(base := Color(0.72, 0.63, 0.44)) -> ImageTexture:
 		_fill(img, x, 0, 3, h, base * 1.18)
 		_fill(img, x + 3, 0, 1, h - 3, base * 0.74)
 	return ImageTexture.create_from_image(img)
+
+## Trodden earth with clods and pale grit, 64 px, 4 values.
+static func earth(base := Color(0.27, 0.2, 0.13), seed_ := 29) -> ImageTexture:
+	var img := _img()
+	var n := _noise(seed_, 0.09)
+	var fine := _noise(seed_ + 1, 0.23)
+	var pal := [base.darkened(0.35), base, base.lightened(0.14), base.lightened(0.34)]
+	for y in 64:
+		for x in 64:
+			var v := n.get_noise_2d(x, y)
+			var c: Color = pal[0] if v < -0.2 else (pal[1] if v < 0.2 else pal[2])
+			if fine.get_noise_2d(x, y) > 0.42:
+				c = pal[3]
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
+
+## Cutout decal, 64 px, ordered-dither edges (no soft alpha): kind "blot" (moss, damp, ash
+## patch), "streak" (soot licking up a wall from the bottom edge) or "crack" (branching lines).
+static func stain(kind := "blot", base := Color(0.08, 0.07, 0.07), seed_ := 31) -> ImageTexture:
+	const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+	var img := _img_rgba()
+	img.fill(Color(0, 0, 0, 0))
+	var pal := [base.darkened(0.3), base, base.lightened(0.18)]
+	if kind == "crack":
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_
+		var walks := [[Vector2(2, 34), 0.0, 62], [Vector2(24, 32), -1.0, 26], [Vector2(38, 36), 1.1, 24], [Vector2(46, 30), -0.7, 16]]
+		for w in walks:
+			var p: Vector2 = w[0]
+			var a: float = w[1]
+			for i in w[2]:
+				a = lerpf(a, w[1], 0.3) + rng.randf_range(-0.6, 0.6)
+				p += Vector2(cos(a), sin(a))
+				var q := Vector2i(p.floor())
+				if q.x >= 0 and q.x < 63 and q.y >= 0 and q.y < 63:
+					img.set_pixelv(q, pal[0])
+					img.set_pixelv(q + Vector2i(0, 1), pal[2])
+					if i < w[2] / 2:
+						img.set_pixelv(q - Vector2i(0, 1), pal[0])
+		return ImageTexture.create_from_image(img)
+	var n := _noise(seed_, 0.085)
+	for y in 64:
+		for x in 64:
+			var u := (x - 31.5) / 32.0
+			var v := (y - 31.5) / 32.0
+			var k := 1.0 - sqrt(u * u + v * v)
+			if kind == "streak":
+				var up := (63 - y) / 63.0   # 0 at the bottom
+				k = (1.0 - up) * 1.1 - absf(u) / (0.35 + up * 0.55) * 0.55 + 0.12 * (1.0 - absf(u))
+			# a solid core with a narrow ragged rim: a wide dithered area turns into noise when
+			# several decals are seen edge on down a corridor
+			var d := (k * 1.5 + n.get_noise_2d(x, y * (0.45 if kind == "streak" else 1.0)) * 0.8 - 0.5) * 3.0 + 0.5
+			if absf(u) > 0.93 or (kind != "streak" and absf(v) > 0.93):
+				continue
+			if d > (BAYER[(y % 4) * 4 + x % 4] + 0.5) / 16.0:
+				var t := n.get_noise_2d(x * 2.3 + 40.0, y * 2.3)
+				img.set_pixel(x, y, pal[0] if t < -0.15 else (pal[1] if t < 0.25 else pal[2]))
+	return ImageTexture.create_from_image(img)
