@@ -66,6 +66,7 @@ func _ready() -> void:
 	await _test_stonework()
 	await _test_banner_mist()
 	_test_vista_depth()
+	_test_grave_markers()
 	await _test_door_sockets()
 	await _test_far_vista()
 	_test_ruins()
@@ -2017,6 +2018,33 @@ func _test_banner_mist() -> void:
 	check(sm.get_shader_parameter("torn") == 1.0 and sm.get_shader_parameter("moon_halo_soft") == true
 		and sm.get_shader_parameter("band_color") == Color(1, 0, 0, 1) and sm.get_shader_parameter("lift_size") == 0.6, "sky: torn clouds, band, lift, soft halo")
 	sky.free()
+
+func _test_grave_markers() -> void:
+	print("PS1Gothic grave_marker, PS1Crypt keeper")
+	var mats := {"default": null, "edge": null}
+	for kind: StringName in [&"arch", &"cross", &"slab", &"obelisk"]:
+		var g := PS1Gothic.new()
+		g.surface("default")
+		g.grave_marker(Vector3.ZERO, kind, 0.7, 1.4, 0.0, 0.0, "edge")
+		var n := g.build(mats, true)
+		var parts := n.find_children("*", "MeshInstance3D", true, false)
+		var box := (parts[0] as MeshInstance3D).mesh.get_aabb()
+		for p: MeshInstance3D in parts:
+			box = box.merge(p.mesh.get_aabb())
+		check(parts.size() >= 1 and box.size.y > 1.3 and box.size.y < 1.6 and n.find_children("*", "CollisionShape3D", true, false).size() == 1,
+			"grave marker %s: size, lit edges, one collider" % kind)
+		n.free()
+	var walk := PS1Gothic.new()
+	walk.props_collide = false
+	walk.grave_marker(Vector3.ZERO)
+	var flat := walk.build({}, true)
+	check(flat.find_children("*", "CollisionShape3D", true, false).is_empty(), "grave marker: props_collide = false")
+	flat.free()
+	var c := PS1Crypt.new()
+	c.keeper(Vector3.ZERO, 3.0, "hands")
+	var k := c.build({"default": null, "hands": null}, true)
+	check(k.find_children("*", "CollisionShape3D", true, false).size() == 1, "keeper: one collider")
+	k.free()
 
 func _test_vista_depth() -> void:
 	print("PS1Vista carved cathedral, mist layers")

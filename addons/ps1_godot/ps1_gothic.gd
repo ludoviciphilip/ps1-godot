@@ -939,12 +939,23 @@ func tombstone(base: Vector3, width := 0.6, height := 0.9, rot_y := 0.0, lean :=
 	return self
 
 ## Stone or wooden grave cross.
-func cross(base: Vector3, height := 1.3, rot_y := 0.0, lean := 0.0, thick := 0.14) -> PS1Gothic:
+func cross(base: Vector3, height := 1.3, rot_y := 0.0, lean := 0.0, thick := 0.14, edge := "") -> PS1Gothic:
 	var old := xform
 	xform = xform * Transform3D(Basis(Vector3.UP, rot_y) * Basis(Vector3.RIGHT, lean), base)
 	box(Vector3(0, height * 0.5, 0), Vector3(thick, height, thick), 0.0, false, false)
 	box(Vector3(0, height * 0.72, 0), Vector3(height * 0.55, thick, thick), 0.0, true, false)
 	_solid(Vector3(0, height * 0.5, 0), Vector3(maxf(thick, 0.3), height, maxf(thick, 0.3)))
+	if edge != "":   # moonlit top and one side, painted by geometry (give `edge` an unlit pale material)
+		var stone := _cur
+		_cur = edge
+		var e := thick * 0.34
+		var h := height * 0.55
+		var front := thick * 0.5 + 0.006
+		for z: float in [-front, front]:
+			box(Vector3(0, height - e * 0.5, z), Vector3(thick, e, 0.004), 0.0, false, false)
+			box(Vector3(thick * 0.5 - e * 0.5, height * 0.5, z), Vector3(e, height, 0.004), 0.0, false, false)
+			box(Vector3(0, height * 0.72 + thick * 0.5 - e * 0.5, z), Vector3(h, e, 0.004), 0.0, false, false)
+		_cur = stone
 	xform = old
 	return self
 
@@ -1326,4 +1337,83 @@ func portrait(center: Vector3, size := Vector2(1.2, 1.6), rot_y := 0.0) -> PS1Go
 			[Vector3(size.x * 0.5 + t * 0.5, 0, 0), Vector3(t, size.y, 0.1)], [Vector3(-size.x * 0.5 - t * 0.5, 0, 0), Vector3(t, size.y, 0.1)]]:
 		box(_rp(center, rot_y, e[0]), e[1], rot_y, false, false)
 	box(_rp(center, rot_y, Vector3(0, 0, 0.04)), Vector3(size.x, size.y, 0.02), rot_y, false, false)   # backing board
+	return self
+
+## A grave marker whose shape survives a low resolution and the night. `kind`: &"arch" (round
+## head), &"cross" (broken: one arm snapped short), &"slab" (low and wide, a corner gone) or
+## &"obelisk". Faces +Z, leans `lean` radians sideways, on a plinth. `edge` names a surface for
+## the moonlight: the faces of the outline turned toward `light` (in this builder's space) get it,
+## with a strip on both big faces, so the form reads without any realtime light. Give it an unlit
+## pale material and the current surface a darker stone, over a ground one value lighter.
+## Collides as a `width` x `height` slab unless `props_collide` is false.
+func grave_marker(base: Vector3, kind := &"arch", width := 0.6, height := 1.0, rot_y := 0.0, lean := 0.0,
+		edge := "", light := Vector3(0.5, 1.0, 0.6)) -> PS1Gothic:
+	var old := xform
+	var stone := _cur
+	xform = old * Transform3D(Basis(Vector3.UP, rot_y), base)
+	var w := width * 0.5
+	var t := clampf(width * 0.13, 0.06, 0.11)   # half thickness
+	var outline := PackedVector2Array()   # open: from the foot up, over the head, down the other side
+	match kind:
+		&"cross":
+			var s := width * 0.17   # half width of the beams
+			var low := height * 0.6
+			var high := low + s * 2.0
+			outline = PackedVector2Array([Vector2(-s, 0), Vector2(-s, low), Vector2(-w, low), Vector2(-w, high), Vector2(-s, high),
+				Vector2(-s, height), Vector2(s, height), Vector2(s, high), Vector2(w * 0.55, high), Vector2(w * 0.68, low + s),
+				Vector2(w * 0.45, low), Vector2(s, low), Vector2(s, 0)])
+		&"slab":
+			outline = PackedVector2Array([Vector2(-w, 0), Vector2(-w, height * 0.86), Vector2(-w * 0.72, height),
+				Vector2(w * 0.3, height), Vector2(w * 0.5, height * 0.8), Vector2(w, height * 0.66), Vector2(w, 0)])
+		&"obelisk":
+			t = w * 0.62
+			outline = PackedVector2Array([Vector2(-w, 0), Vector2(-w * 0.56, height * 0.82), Vector2(0, height),
+				Vector2(w * 0.56, height * 0.82), Vector2(w, 0)])
+		_:
+			outline.append(Vector2(-w, 0))
+			for i in 7:
+				var a := PI - PI * i / 6.0
+				outline.append(Vector2(cos(a) * w, height - w + sin(a) * w))
+			outline.append(Vector2(w, 0))
+	var pw := w * (0.72 if kind == &"cross" else 1.3)
+	box(Vector3(0, 0.06, 0), Vector3(pw * 2.0 if kind != &"obelisk" else width * 1.35, 0.12, maxf(t * 3.2, 0.26)), 0.0, false, false)
+	xform = xform * Transform3D(Basis(Vector3.FORWARD, lean), Vector3(0, 0.08, 0))
+	var indices := Geometry2D.triangulate_polygon(outline)
+	for i in range(0, indices.size(), 3):
+		var a := outline[indices[i]]
+		var b := outline[indices[i + 1]]
+		var c := outline[indices[i + 2]]
+		var m := (a + b + c) / 3.0
+		for z: float in [-t, t]:
+			tri_away(Vector3(m.x, m.y, 0), Vector3(a.x, a.y, z), Vector3(b.x, b.y, z), Vector3(c.x, c.y, z))
+	var basis_out := old.basis.inverse() * xform.basis
+	var e := clampf(width * 0.13, 0.045, 0.085)
+	for i in outline.size() - 1:
+		var a := outline[i]
+		var b := outline[i + 1]
+		var out := (b - a).orthogonal().normalized()   # the outline runs clockwise: this points out
+		if Geometry2D.is_point_in_polygon((a + b) * 0.5 + out * 0.01, outline):
+			out = -out
+		var lit := edge != "" and (basis_out * Vector3(out.x, out.y, 0)).normalized().dot(light.normalized()) > 0.2
+		var broad := t > 0.075 and absf(out.y) < 0.6   # a thick side face would read as a pale block
+		_cur = edge if lit and not broad else stone
+		var inner := Vector3((a.x + b.x) * 0.5 - out.x * 0.05, (a.y + b.y) * 0.5 - out.y * 0.05, 0)
+		quad_away(inner, Vector3(a.x, a.y, t), Vector3(b.x, b.y, t), Vector3(b.x, b.y, -t), Vector3(a.x, a.y, -t))
+		if lit and broad:
+			_cur = edge
+			var lift := out * 0.004
+			for z: float in [-t, t - e]:
+				quad_away(inner, Vector3(a.x + lift.x, a.y + lift.y, z), Vector3(b.x + lift.x, b.y + lift.y, z),
+					Vector3(b.x + lift.x, b.y + lift.y, z + e), Vector3(a.x + lift.x, a.y + lift.y, z + e))
+		if lit:
+			_cur = edge
+			var d := out * e
+			for z: float in [-t - 0.006, t + 0.006]:
+				quad_away(Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 0), Vector3(a.x, a.y, z), Vector3(b.x, b.y, z),
+					Vector3(b.x - d.x, b.y - d.y, z), Vector3(a.x - d.x, a.y - d.y, z))
+	_cur = stone
+	if props_collide:
+		var thin := kind == &"cross"
+		_solid(Vector3(0, height * 0.5, 0), Vector3(0.3 if thin else width, height, 0.3 if thin else (maxf(t * 2.0, 0.2) if kind == &"obelisk" else 0.2)))
+	xform = old
 	return self

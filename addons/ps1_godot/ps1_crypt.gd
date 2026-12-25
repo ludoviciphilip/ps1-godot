@@ -569,6 +569,39 @@ func sentinel(base: Vector3, height := 2.4, blade := "") -> PS1Crypt:
 	xform = old
 	return self
 
+## A faceless keeper carved as one plain mass, for statues that must read from far away and in
+## the dark (facing +Z, `height` m, feet at `base`): smooth egg head, broad rounded shoulders, a
+## long robe narrowing at the waist, and hands joined in front of the chest. Current surface: the
+## stone; `hands` names a paler surface for the joined hands. Collides as one box.
+func keeper(base: Vector3, height := 3.0, hands := "") -> PS1Crypt:
+	var old := xform
+	var stone := _cur
+	xform = xform * Transform3D(Basis(), base)
+	var k := height / 3.0
+	lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.52, 0.0) * k, Vector2(0.44, 0.5) * k, Vector2(0.27, 1.45) * k,
+		Vector2(0.36, 1.9) * k, Vector2(0.4, 2.15) * k]), 8)
+	lathe(Vector3(0, 2.05 * k, 0), PackedVector2Array([Vector2(0.4, 0.0) * k, Vector2(0.66, 0.1) * k, Vector2(0.6, 0.28) * k,
+		Vector2(0.2, 0.44) * k]), 8)
+	lathe(Vector3(0, 2.46 * k, 0.02 * k), PackedVector2Array([Vector2(0.13, 0.0) * k, Vector2(0.18, 0.06) * k, Vector2(0.28, 0.27) * k,
+		Vector2(0.24, 0.47) * k, Vector2(0.0, 0.6) * k]), 8)
+	for s: float in [-1.0, 1.0]:
+		limb(Vector3(s * 0.52, 2.2, 0.0) * k, Vector3(s * 0.46, 1.68, 0.14) * k, 0.12 * k, 0.1 * k, 5)
+		limb(Vector3(s * 0.46, 1.68, 0.14) * k, Vector3(s * 0.08, 1.86, 0.46) * k, 0.1 * k, 0.08 * k, 5)
+	if hands != "":
+		_cur = hands
+	var tip := Vector3(0, 2.3, 0.52) * k
+	var front := Vector3(0, 1.82, 0.64) * k
+	var inside := Vector3(0, 1.95, 0.45) * k
+	for s: float in [-1.0, 1.0]:
+		var corner := Vector3(s * 0.2, 1.76, 0.5) * k
+		tri_away(inside, corner, front, tip)
+		tri_away(inside, corner, Vector3(0, 1.76, 0.36) * k, tip)
+		tri_away(inside, corner, front, Vector3(0, 1.76, 0.36) * k)
+	_cur = stone
+	_col(Vector3(0, height * 0.48, 0.05 * k), Vector3(1.0 * k, height * 0.96, 0.85 * k))
+	xform = old
+	return self
+
 ## A standing tomb lid with a faceless effigy, leaning on a wall: its back at base.z, facing +Z.
 ## `variant` 0..2 (see faceless_figure), `state` "whole", "cracked" (a broken corner, fissures,
 ## rubble) or "fallen" (the stump stays, the rest lies along the wall). Collides as one box

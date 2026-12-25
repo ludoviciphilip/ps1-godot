@@ -351,6 +351,11 @@ add_child(mist)
 Stonework to go with them: `PS1Gothic.headstone()` (names scraped away: surface `"epitaph"`,
 texture `PS1Textures.epitaph()`), `chain()`, `crenels(..., broken, seed_)` and
 `rampart(..., broken, seed_)`, and `PS1Crypt.sentinel()` (a faceless guardian with a greatsword).
+At night a stone needs its light painted on: `grave_marker(base, kind, w, h, rot_y, lean, "moon",
+light_dir)` puts the outline faces turned toward `light_dir` on the `"moon"` surface (an unlit pale
+material). Use a darker stone over a ground one value lighter, and a low pale `PS1GroundMist`
+behind the groups. For statues far from the camera, `PS1Crypt.keeper()` reads better than a
+detailed one.
 Over a `PS1Backdrop`, `lightning` can light a `PS1Vista` too:
 `backdrop.flashed.connect(vista.set_flash)` and `backdrop.bolt_order = 0.9` puts the bolt behind
 the landmark. `PS1Sky.glow_bands = 32` removes the ring of a bright horizon glow.

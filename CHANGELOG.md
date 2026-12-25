@@ -20,6 +20,9 @@
 - PS1Vista: `cathedral()` options `carved`, `rose`, `smoke`, `embers`; `mist_layers()` (depth
   for a mist sea seen from above); `mountains(..., foot_deg)`.
 - PS1Crypt.sentinel(): clearer silhouette at low resolution; optional `blade` surface.
+- PS1Gothic: `grave_marker()` (arch, broken cross, slab, obelisk) with moonlit edges painted by
+  geometry; `cross(..., edge)`.
+- PS1Crypt: `keeper()`, a plain faceless statue that reads from far away.
 - PS1FootLock: `attach_limbs()` pins any number of named `[upper, lower, end]` chains (creatures,
   hands on the floor), with `release_time` and `keep_rotation`. `attach()` behaves as before.
 - **PS1Vista** (new): painted far scenery drawn past the far plane: `cathedral()` (a colossal
