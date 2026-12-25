@@ -18,6 +18,11 @@ const THINGS := ["chair", "portrait", "bell", "spoon", "shoe", "bone", "skull", 
 ## How often each thing turns up in hoard() (same order as THINGS).
 var weights := PackedFloat32Array([3.0, 3.0, 1.4, 1.6, 2.2, 3.0, 1.2, 2.6])
 
+## Size of the things hoard() scatters (the grid spreads out with it: bigger means fewer).
+var item_scale := 1.0
+## Share of the things on the slope that get a board with candles on it (0 = none).
+var candle_rate := 0.13
+
 func _init() -> void:
 	super()
 	max_edge = 1.2
@@ -191,7 +196,7 @@ func hoard(base: Vector3, width: float, height: float, depth: float, seed_ := 1,
 	var wicks := PackedVector3Array()
 	_heap_core(width, height, depth, gap_width, gap_height, rng)
 	# things on the slope: a jittered grid over (x, y)
-	var step := 0.52 / sqrt(maxf(density, 0.05))
+	var step := 0.52 * item_scale / sqrt(maxf(density, 0.05))
 	var y := 0.14
 	var row := 0
 	while y < height:
@@ -208,10 +213,10 @@ func hoard(base: Vector3, width: float, height: float, depth: float, seed_ := 1,
 			var pz := hoard_front(px, py, width, height, depth) - rng.randf_range(0.02, 0.28)
 			var b := Basis.from_euler(Vector3(rng.randf_range(-0.55, 0.35), rng.randf_range(-0.8, 0.8), rng.randf_range(-0.85, 0.85)))
 			var kind := _pick(rng)
-			var k := rng.randf_range(0.95, 1.4)
+			var k := rng.randf_range(0.95, 1.4) * item_scale
 			_thing(kind, Transform3D(b.scaled(Vector3.ONE * k), Vector3(px, maxf(py, 0.12), maxf(pz, 0.15))), rng)
 			# candles stand on what sticks out
-			if rng.randf() < 0.13:
+			if rng.randf() < candle_rate:
 				var at := Vector3(px + rng.randf_range(-0.15, 0.15), py + 0.16, pz + 0.18)
 				_cur = "wood"
 				box(at + Vector3(0, -0.03, -0.1), Vector3(0.42, 0.06, 0.34), rng.randf_range(-0.5, 0.5), true, false)

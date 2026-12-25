@@ -2229,3 +2229,11 @@ func _test_hoard() -> void:
 	var whole := m.get_aabb()
 	check(whole.end.y > 10.9 and whole.position.y > -0.3 and _tris(d, "tail") > 30 and _tris(d, "glow") > 8 and _tris(d, "dark") > 6,
 		"den: shaft, hole and tail")
+	var big := PS1Hoard.new()
+	big.item_scale = 1.6
+	big.candle_rate = 0.0
+	var dark_wicks := big.hoard(Vector3.ZERO, 10.0, 6.0, 3.0, 5)
+	var small := PS1Hoard.new()
+	small.candle_rate = 0.0
+	small.hoard(Vector3.ZERO, 10.0, 6.0, 3.0, 5)
+	check(dark_wicks.is_empty() and _tris(big) < _tris(small), "hoard: item_scale means fewer, bigger things; candle_rate 0 = no candles")
