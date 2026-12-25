@@ -17,6 +17,7 @@ class_name PS1Vista
 extends Node3D
 
 const SHADER := preload("res://addons/ps1_godot/shaders/ps1_vista.gdshader")
+const SOFT_SHADER := preload("res://addons/ps1_godot/shaders/ps1_vista_soft.gdshader")
 const ASH_SHADER := preload("res://addons/ps1_godot/shaders/ps1_vista_ash.gdshader")
 
 ## Color the feet of the sheets dissolve into (use the sky's horizon color).
@@ -50,7 +51,10 @@ func add_sheet(shape, xf: Transform3D, color: Color, order := 1.0, options := {}
 	var mi := MeshInstance3D.new()
 	mi.mesh = shape.mesh() if shape is PS1Silhouette else shape
 	var m := ShaderMaterial.new()
-	m.shader = SHADER
+	var blended := float(options.get("soft", 0.0)) > 0.0
+	m.shader = SOFT_SHADER if blended else SHADER
+	if blended:
+		m.render_priority = clampi(int(order * 10.0) - 100, -128, 127)   # back to front, before other glass
 	m.set_shader_parameter("color", color)
 	m.set_shader_parameter("mist_color", options.get("mist_color", mist_color))
 	for k in ["mist_height", "mist_fade", "mist_amount", "emission", "coverage", "soft", "patchy", "drift",
