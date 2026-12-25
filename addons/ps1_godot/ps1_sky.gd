@@ -67,6 +67,11 @@ extends MeshInstance3D
 	set(v):
 		glow_height = v
 		_set_param("glow_height", v)
+## The halo as a smooth dithered falloff instead of two hard rings.
+@export var moon_halo_soft := false:
+	set(v):
+		moon_halo_soft = v
+		_set_param("moon_halo_soft", v)
 ## Steps of the horizon glow. 4 = hard PS1 bands (a bright glow shows the outline of its last
 ## band as a curve in the sky); 32 or more melts it away with ordered dither.
 @export var glow_bands := 4.0:
@@ -143,7 +148,7 @@ func _ready() -> void:
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 16384.0
-	for k in ["zenith_color", "horizon_color", "stars", "moon_direction", "moon_color", "moon_size", "moon_halo", "glow_color", "glow_direction", "glow_spread", "glow_height", "glow_bands",
+	for k in ["zenith_color", "horizon_color", "stars", "moon_direction", "moon_color", "moon_size", "moon_halo", "moon_halo_soft", "glow_color", "glow_direction", "glow_spread", "glow_height", "glow_bands",
 			"torn", "torn_dark", "torn_lit", "torn_wind", "band_color", "band_height", "band_width", "band_direction", "band_around", "lift_color", "lift_direction", "lift_size", 
 						"clouds_color", "horizon_height"]:
 		_set_param(k, get(k))

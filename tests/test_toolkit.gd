@@ -65,6 +65,7 @@ func _ready() -> void:
 	_test_silhouette()
 	await _test_stonework()
 	await _test_banner_mist()
+	_test_vista_depth()
 	await _test_door_sockets()
 	await _test_far_vista()
 	_test_ruins()
@@ -1956,7 +1957,31 @@ func _test_banner_mist() -> void:
 	add_child(sky)
 	var sm := sky.material_override as ShaderMaterial
 	check(sm.get_shader_parameter("glow_bands") == 32.0 and sm.get_shader_parameter("moon_color") == Color(0.5, 0.6, 0.7), "sky: glow bands and moon color")
+	sky.torn = 1.0
+	sky.moon_halo_soft = true
+	sky.band_color = Color(1, 0, 0, 1)
+	sky.lift_size = 0.6
+	check(sm.get_shader_parameter("torn") == 1.0 and sm.get_shader_parameter("moon_halo_soft") == true
+		and sm.get_shader_parameter("band_color") == Color(1, 0, 0, 1) and sm.get_shader_parameter("lift_size") == 0.6, "sky: torn clouds, band, lift, soft halo")
 	sky.free()
+
+func _test_vista_depth() -> void:
+	print("PS1Vista carved cathedral, mist layers")
+	var v := PS1Vista.new()
+	add_child(v)
+	var plain := v.cathedral(0.0, 400.0, 10.0, 1.0, 3, {ash = 0}).get_child_count()
+	var carved := v.cathedral(0.0, 400.0, 10.0, 1.0, 3, {ash = 0, carved = true, body = true, smoke = 0.5}).get_child_count()
+	var bare := v.cathedral(0.0, 400.0, 10.0, 1.0, 3, {ash = 0, embers = false}).get_child_count()
+	check(carved > plain and bare == plain - 1, "vista: carved adds depth, embers = false drops the little windows")
+	var sea := v.mist_sea(-30.0)
+	var rings := v.mist_layers(-30.0, sea)
+	var m := sea.material_override as ShaderMaterial
+	check(rings.size() == 3 and m.get_shader_parameter("mottle") == 1.0 and m.get_shader_parameter("near_shade") > 0.0, "vista: mist layers")
+	var n := v.get_child_count()
+	v.mountains(520.0, 4.0, 0.4, 3, [], 1.6)
+	var ridge := v.get_child(n) as MeshInstance3D
+	check((ridge.material_override as ShaderMaterial).get_shader_parameter("sink_fade") > 0.0, "vista: ridge foot melts when seen from above")
+	v.free()
 
 func _test_door_sockets() -> void:
 	print("PS1DoubleDoor, PS1SequenceSockets")

@@ -19,6 +19,7 @@ uniform vec3 moon_direction = vec3(0.4, 0.45, -0.8);
 uniform vec4 moon_color : source_color = vec4(0.85, 0.88, 0.95, 1.0);
 uniform float moon_size = 0.035;
 uniform float moon_halo = 0.0;          // glow ring around the moon (0 = none)
+uniform bool moon_halo_soft = false;    // a dithered falloff instead of two hard rings
 uniform vec3 glow_direction = vec3(1.0, 0.0, 0.0);   // a glowing patch of horizon (fires, a far city)
 uniform vec4 glow_color : source_color = vec4(0.0, 0.0, 0.0, 0.0);   // alpha = strength
 uniform float glow_spread = 6.0;        // bigger = narrower patch
@@ -91,7 +92,14 @@ void fragment() {
 	c += glow_color.rgb * floor(g * glow_color.a * glow_bands + th) / glow_bands;
 	// Moon halo (two hard rings) and the moon.
 	float r2 = moon_size * moon_size;
-	c += moon_color.rgb * moon_halo * (step(1.0 - r2 * 9.0, m) * 0.12 + step(1.0 - r2 * 3.5, m) * 0.12);
+	if (moon_halo_soft) {
+		float ang = acos(clamp(m, -1.0, 1.0));
+		float f = clamp(1.0 - (ang - moon_size) / (moon_size * 6.0), 0.0, 1.0);
+		float th2 = dither4(FRAGCOORD.xy * ps1_snap_resolution.y / VIEWPORT_SIZE.y);
+		c += moon_color.rgb * floor(f * f * f * moon_halo * 0.3 * 48.0 + th2) / 48.0;
+	} else {
+		c += moon_color.rgb * moon_halo * (step(1.0 - r2 * 9.0, m) * 0.12 + step(1.0 - r2 * 3.5, m) * 0.12);
+	}
 	c = mix(c, moon_color.rgb, step(1.0 - r2, m));
 	float cell_d = dither4(FRAGCOORD.xy * ps1_snap_resolution.y / VIEWPORT_SIZE.y);
 	float open_sky = 0.0;   // how much the lift opens the clouds here

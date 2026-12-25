@@ -105,6 +105,44 @@ func mist_sea(y := -14.0, color := Color(0, 0, 0, 0), radius := 2000.0) -> MeshI
 			st.add_vertex(p)
 	return add_sheet(st.commit(), Transform3D(Basis(), Vector3(0, y, 0)), color if color.a > 0.0 else mist_color, 0.2)
 
+## Depth for a mist sea seen from above: broken patches on the sea itself and rings of ragged
+## crests (hidden hills, roofs of a drowned town) that stick out of the mist at `y`, the nearer
+## the darker, their feet melting into it. `rings` = [radius, crest height above y] far to near.
+## `sea` is the node mist_sea() returned (null = no patches). Returns the ring nodes.
+func mist_layers(y := -30.0, sea: MeshInstance3D = null, rings := [[320.0, 17.0], [190.0, 13.0], [105.0, 10.0]], seed_ := 1) -> Array[MeshInstance3D]:
+	if sea:
+		var m := sea.material_override as ShaderMaterial
+		m.set_shader_parameter("mottle", 1.0)
+		m.set_shader_parameter("mottle_color", mist_color.lerp(stone, 0.12))
+		m.set_shader_parameter("mottle_size", 19.0)
+		m.set_shader_parameter("near_shade", 0.45)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var out: Array[MeshInstance3D] = []
+	for i in rings.size():
+		var radius: float = rings[i][0]
+		var tall: float = rings[i][1]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var sides := 96
+		var tops := []
+		var h := 0.5
+		for k in sides:
+			h = clampf(h + rng.randf_range(-0.34, 0.34), 0.05, 1.0)
+			tops.append(y + tall * h)
+		for k in sides:
+			var a := TAU * k / sides
+			var b := TAU * (k + 1) / sides
+			var p := Vector3(cos(a), 0, sin(a)) * radius
+			var q := Vector3(cos(b), 0, sin(b)) * radius
+			var pt := p + Vector3(0, tops[k], 0)
+			var qt := q + Vector3(0, tops[(k + 1) % sides], 0)
+			for v: Vector3 in [p + Vector3(0, y - 6, 0), q + Vector3(0, y - 6, 0), qt, p + Vector3(0, y - 6, 0), qt, pt]:
+				st.add_vertex(v)
+		var haze := lerpf(0.72, 0.3, float(i) / maxi(rings.size() - 1, 1))
+		out.append(add_sheet(st.commit(), Transform3D(), tone(haze), 0.3 + 0.1 * i, {sink_height = y - 2.0, sink_fade = tall * 0.8}))
+	return out
+
 ## Ash (or snow) streaming from a box around `origin` along `wind` (metres per `period` s).
 func ash(origin: Vector3, extent: Vector3, count := 90, wind := Vector3(70, 22, 0), color := Color(0.5, 0.52, 0.6),
 		size := 1.6, period := 16.0, seed_ := 1) -> MultiMeshInstance3D:
@@ -150,7 +188,8 @@ func ash(origin: Vector3, extent: Vector3, count := 90, wind := Vector3(70, 22, 
 ## rose window alone: smaller makes the church read as bigger), carved = false (depth in three
 ## tones: great open flying buttresses with stepped piers in front, a crown of thin spires
 ## behind, gallery, portals and moonlit edges), smoke = 0.0 (dark plumes trailing from the
-## towers, with bigger ash), wind = Vector3(...)}.
+## towers, with bigger ash), embers = true (false leaves the little windows under the rose dark:
+## up close they read as red scratches), wind = Vector3(...)}.
 ## Returns the node holding it (hide or move it as one).
 func cathedral(bearing := 0.0, distance := 400.0, rose_deg := 14.0, size := 1.0, seed_ := 1, options := {}) -> Node3D:
 	var k := distance / 400.0 * size
@@ -348,14 +387,15 @@ func cathedral(bearing := 0.0, distance := 400.0, rose_deg := 14.0, size := 1.0,
 	var low := PS1Silhouette.new()
 	for i in 7:
 		low.lancet(-21.0 + i * 7.0, -52, 2.2, 9)
-	add_sheet(low, xf * Transform3D(Basis().scaled(Vector3(k * wide, k * tall, 1.0)), Vector3.ZERO), glow * Color(0.45, 0.3, 0.25), 3.5, mist.call(-20.0, -78.0).merged({emission = 0.35}))
+	if options.get("embers", true):
+		add_sheet(low, xf * Transform3D(Basis().scaled(Vector3(k * wide, k * tall, 1.0)), Vector3.ZERO), glow * Color(0.45, 0.3, 0.25), 3.5, mist.call(-20.0, -78.0).merged({emission = 0.35}))
 
 	# 8. broken walls and roofs in front, lower, drowned in mist, and the drifting banks
 	var ruins := PS1Silhouette.new()
 	ruins.ragged(-190, -74, -150, -60, 12, 10, seed_ + 20).ragged(74, 190, -150, -66, 12, 10, seed_ + 21)
 	ruins.ruin_tower(-92, -150, 18, 106, seed_ + 22).ruin_tower(96, -150, 16, 96, seed_ + 23)
 	ruins.ragged(-70, 70, -150, -84, 6, 16, seed_ + 24)
-	sheet.call(ruins, 0.3, 5.0, mist.call(-26.0, -70.0))
+	sheet.call(ruins, 0.14 if carved else 0.3, 5.0, mist.call(-26.0, -70.0))
 	var bank := mist_color.lerp(Color(0.6, 0.66, 0.8), 0.12)
 	var thick := float(options.get("banks", 1.0))
 	flat = xf * Transform3D(Basis().scaled(Vector3(k, k, 1.0)), Vector3.ZERO)   # the banks keep their size
@@ -496,7 +536,9 @@ func valley(bearing := 180.0, distance := 400.0, seed_ := 1, options := {}) -> N
 
 ## Mountains all around (leave out the arc a valley already covers with `skip` = [from, to]
 ## bearings).
-func mountains(distance := 520.0, height_deg := 4.0, haze := 0.45, seed_ := 3, skip := []) -> void:
+## `foot_deg` > 0 (a view from above, over a mist sea): each ridge dissolves that many degrees
+## below the horizon.
+func mountains(distance := 520.0, height_deg := 4.0, haze := 0.45, seed_ := 3, skip := [], foot_deg := 0.0) -> void:
 	var w := distance * tan(deg_to_rad(24.0))
 	for i in 9:
 		var bearing := i * 40.0
@@ -504,4 +546,8 @@ func mountains(distance := 520.0, height_deg := 4.0, haze := 0.45, seed_ := 3, s
 			continue
 		var s := PS1Silhouette.new()
 		s.ridge(-w, w, distance * tan(deg_to_rad(height_deg * (0.7 + 0.3 * ((i * 7) % 3)))), distance * 0.028, -distance, 14, seed_ + i)
-		add_sheet(s, facing(bearing, distance + i, eye), tone(haze), 0.6, {mist_height = eye - distance * 0.01, mist_fade = distance * 0.06, mist_amount = 0.9})
+		var look := {mist_height = eye - distance * 0.01, mist_fade = distance * 0.06, mist_amount = 0.9}
+		if foot_deg > 0.0:   # seen from above: the skirt melts away instead of walling off the mist sea
+			var down := distance * tan(deg_to_rad(foot_deg))
+			look.merge({sink_height = eye - down, sink_fade = down * 0.8})
+		add_sheet(s, facing(bearing, distance + i, eye), tone(haze), 0.6, look)

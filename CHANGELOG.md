@@ -15,6 +15,11 @@
 - PS1Vista: `set_flash()`; `cathedral()` options `body`, `mist`, `banks`.
 - PS1Backdrop: `flashed` signal (to light other scenery) and `bolt_order`.
 - PS1Sky: `glow_bands` (dithered, ringless horizon glow) and `moon_color`.
+- PS1Sky: torn clouds in two wind-driven layers (`torn*`), a ragged band of colour over the
+  horizon (`band_*`), a pale opening behind a landmark (`lift_*`), `moon_halo_soft`.
+- PS1Vista: `cathedral()` options `carved`, `rose`, `smoke`, `embers`; `mist_layers()` (depth
+  for a mist sea seen from above); `mountains(..., foot_deg)`.
+- PS1Crypt.sentinel(): clearer silhouette at low resolution; optional `blade` surface.
 - **PS1Vista** (new): painted far scenery drawn past the far plane: `cathedral()` (a colossal
   ruined church with a burning rose window, gable, spires, flying buttresses, mist at its feet and
   ash on the wind), `valley()` (mountains, an ember horizon line, bridges and ruined keeps in

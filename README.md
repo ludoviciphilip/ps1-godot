@@ -355,6 +355,13 @@ Over a `PS1Backdrop`, `lightning` can light a `PS1Vista` too:
 `backdrop.flashed.connect(vista.set_flash)` and `backdrop.bolt_order = 0.9` puts the bolt behind
 the landmark. `PS1Sky.glow_bands = 32` removes the ring of a bright horizon glow.
 
+A landmark reads as dark and solid against a paler sky: `cathedral(..., {carved = true, body =
+true, rose = 0.7, smoke = 0.5, embers = false})` with `PS1Sky.lift_color`/`lift_direction`
+opening the sky behind it, `torn` clouds and a low `band_color`. Seen from a rampart, fill the
+valley with `vista.mist_layers(-30, vista.mist_sea(-30, color))` and pass `foot_deg` to
+`mountains()` so their skirts do not wall off the mist. If a near wall melts into the landmark,
+the two share a value: put a paler bank behind the wall (`fog_bank`, order below 1).
+
 ## Creatures, cave-ins and sewers
 
 **PS1Creature** builds low-poly creatures from a body plan (body segments, leg pairs, head,

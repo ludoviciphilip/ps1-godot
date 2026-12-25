@@ -16,6 +16,11 @@ uniform float depth_order = 1.0;
 uniform float flash = 0.0;
 uniform float sink_height = -1000000.0;   // world Y where the sheet is fully gone (its feet melt
 uniform float sink_fade = 0.0;            // into whatever is behind); sink_fade 0 = off
+uniform float mottle : hint_range(0.0, 1.0) = 0.0;   // broad patches of mottle_color (world XZ)
+uniform vec4 mottle_color : source_color = vec4(0.2, 0.24, 0.34, 1.0);
+uniform float mottle_size = 38.0;         // metres
+uniform float near_shade : hint_range(0.0, 1.0) = 0.0;   // a mist sea: darker close to the eye,
+uniform float near_range = 170.0;         // paler toward the horizon (metres)
 
 varying vec3 world_pos;
 
@@ -72,6 +77,16 @@ void fragment() {
 	float mist = (1.0 - smoothstep(mist_height, mist_height + mist_fade, world_pos.y)) * mist_amount * (1.0 - emission * 0.7);
 	mist = clamp(floor(mist * 14.0 + dith) / 14.0, 0.0, 1.0);
 	vec3 c = mix(color.rgb, mist_color.rgb, mist);
+	if (mottle > 0.0) {
+		vec2 p = world_pos.xz / mottle_size;
+		float n = noise(p * vec2(0.6, 1.0) + TIME * 0.015) * 0.65 + noise(p * 2.7) * 0.35;
+		float k = smoothstep(0.34, 0.68, n) * mottle;
+		c = mix(c, mottle_color.rgb, clamp(floor(k * 6.0 + dith) / 6.0, 0.0, 1.0));
+	}
+	if (near_shade > 0.0) {
+		float near = (1.0 - smoothstep(near_range * 0.2, near_range, length(world_pos.xz - CAMERA_POSITION_WORLD.xz))) * near_shade;
+		c *= 1.0 - clamp(floor(near * 12.0 + dith) / 12.0, 0.0, 1.0);
+	}
 	c += flash * vec3(0.4, 0.45, 0.6) * 0.3 * (1.0 - emission);
 	ALBEDO = c;
 }
