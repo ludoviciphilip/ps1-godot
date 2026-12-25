@@ -146,7 +146,11 @@ func ash(origin: Vector3, extent: Vector3, count := 90, wind := Vector3(70, 22, 
 ## haze behind the church; 0 when your sky already glows there), mist = 1.0 (how much the mist
 ## swallows the body of the church: lower it to read the facade), banks = 1.0 (density of the
 ## drifting fog banks in front of it), body = false (true adds the dark mass of nave and
-## transepts behind the front, so the church reads as one solid thing), wind = Vector3(...)}.
+## transepts behind the front, so the church reads as one solid thing), rose = 1.0 (size of the
+## rose window alone: smaller makes the church read as bigger), carved = false (depth in three
+## tones: great open flying buttresses with stepped piers in front, a crown of thin spires
+## behind, gallery, portals and moonlit edges), smoke = 0.0 (dark plumes trailing from the
+## towers, with bigger ash), wind = Vector3(...)}.
 ## Returns the node holding it (hide or move it as one).
 func cathedral(bearing := 0.0, distance := 400.0, rose_deg := 14.0, size := 1.0, seed_ := 1, options := {}) -> Node3D:
 	var k := distance / 400.0 * size
@@ -186,6 +190,14 @@ func cathedral(bearing := 0.0, distance := 400.0, rose_deg := 14.0, size := 1.0,
 		body.rect(-60, -130, 60, -6)
 		sheet.call(body, 0.13, 1.9, mist.call(-20.0, -90.0, 0.8))
 
+	var carved := bool(options.get("carved", false))
+	if carved:
+		# a crown of thin spires far behind: the church goes on
+		var crown := PS1Silhouette.new()
+		for p: Array in [[-24.0, 120.0], [-12.0, 140.0], [13.0, 132.0], [27.0, 108.0], [-82.0, 66.0], [86.0, 74.0], [-112.0, 44.0], [116.0, 52.0]]:
+			crown.rect(p[0] - 4.0, -90, p[0] + 4.0, p[1] - 34.0).spire(p[0], p[1] - 36.0, 9, 36)
+		sheet.call(crown, 0.42, 1.5, mist.call(10.0, -100.0, 0.8))
+
 	# 2. outer towers, broken, and the piers that carry the flying buttresses
 	var back := PS1Silhouette.new()
 	for s: float in [-1.0, 1.0]:
@@ -204,6 +216,33 @@ func cathedral(bearing := 0.0, distance := 400.0, rose_deg := 14.0, size := 1.0,
 			back.path(curve, 4.0)
 			back.line(a + Vector2(0, -14), Vector2((a.x + b.x) * 0.5, mid.y - 16.0), 2.4)
 	sheet.call(back, 0.18, 2.0, mist.call(6.0, -46.0, 0.9))
+
+	if carved:
+		# great flying buttresses, open to the sky, from stepped piers into the towers
+		var fly := PS1Silhouette.new()
+		var edge := PS1Silhouette.new()
+		for s: float in [-1.0, 1.0]:
+			for f: Array in [[58.0, 40.0, 112.0, 10.0], [58.0, 8.0, 112.0, -18.0], [112.0, -8.0, 150.0, -34.0]]:
+				var a := Vector2(s * f[0], f[1])
+				var b := Vector2(s * f[2], f[3])
+				var curve := PackedVector2Array()
+				var under := PackedVector2Array()
+				for i in 9:
+					var t := i / 8.0
+					curve.append(a.lerp(b, t) + Vector2(0, 2.0))
+					under.append(a.lerp(b, t) + Vector2(0, -20.0 * pow(t, 2.2) - 4.0 - 14.0 * (1.0 - sin(t * PI * 0.5 + PI * 0.5))))
+				for i in 8:
+					fly.quad(under[i], under[i + 1], curve[i + 1], curve[i])
+				edge.path(curve, 1.8)
+			for p: Array in [[112.0, 24.0, 12.0], [150.0, -22.0, 14.0]]:
+				var x: float = s * p[0]
+				var w: float = p[2]
+				var top: float = p[1]
+				fly.rect(x - w * 0.5, -130, x + w * 0.5, top).rect(x - w * 0.8, -130, x + w * 0.8, top - 38.0)
+				fly.pinnacle(x, top, w * 0.75, 34)
+				edge.rect(x - w * 0.5, top - 1.5, x + w * 0.5, top).line(Vector2(x - w * 0.5, -60), Vector2(x - w * 0.5, top), 1.6)
+		sheet.call(fly, 0.2, 2.7, mist.call(-18.0, -70.0, 0.9))
+		sheet.call(edge, 0.5, 2.75, mist.call(-18.0, -70.0, 0.9))
 
 	# 3. the spire of the crossing, behind the front
 	var spire := PS1Silhouette.new()
@@ -251,8 +290,35 @@ func cathedral(bearing := 0.0, distance := 400.0, rose_deg := 14.0, size := 1.0,
 	dark.lancet(0, -112, 34, 30)
 	sheet.call(dark, -0.06, 3.4, mist.call(-8.0, -56.0, 0.85))
 
+	if carved:
+		var fine := PS1Silhouette.new()   # mid tone: arcade, portals, tracery over the dark front
+		var hole := PS1Silhouette.new()
+		for i in 12:
+			var x := -33.0 + i * 6.0
+			fine.rect(x - 0.6, -26, x + 0.6, -12).line(Vector2(x, -12), Vector2(x + 3.0, -7), 1.2).line(Vector2(x + 6.0, -12), Vector2(x + 3.0, -7), 1.2)
+		fine.rect(-42, -29, 42, -26.5).rect(-42, -6.0, 42, -4.0)
+		for p: Array in [[0.0, 30.0], [-26.0, 18.0], [26.0, 18.0]]:
+			var w: float = p[1]
+			fine.path(PS1Silhouette.pointed(p[0], -84, w, 24.0), 2.4)
+			fine.line(Vector2(p[0] - w * 0.62, -84 + 24 + w * 0.45), Vector2(p[0], -84 + 24 + w * 1.35), 2.0)
+			fine.line(Vector2(p[0] + w * 0.62, -84 + 24 + w * 0.45), Vector2(p[0], -84 + 24 + w * 1.35), 2.0)
+			hole.lancet(p[0], -84, w * 0.62, 22.0)
+		for s: float in [-1.0, 1.0]:
+			for x: float in [23.0, 31.0]:
+				hole.lancet(s * x, -2, 4.6, 20)
+				fine.path(PS1Silhouette.pointed(s * x, -3, 6.4, 21.0), 1.0)
+			# the edges the moon catches
+			var h := 52.0 if s < 0 else 58.0
+			fine.line(Vector2(s * 58.5, -40), Vector2(s * 58.5, h), 1.6)
+			fine.line(Vector2(s * 49, h + (56.0 if s < 0 else 66.0)), Vector2(s * 58, h + 1), 1.3)
+		for i in 5:
+			hole.lancet(-16.0 + i * 8.0, 44, 4.0, 9.0 - absf(i - 2) * 2.5)
+		sheet.call(fine, 0.34, 3.45, mist.call(-30.0, -84.0, 0.85))
+		sheet.call(hole, -0.08, 3.46, mist.call(-30.0, -90.0, 0.85))
+
 	# 7. the rose window: a ring of stone, glass in two tones, tracery on top, a halo around
-	var flat := xf * Transform3D(Basis().scaled(Vector3(k, k, 1.0)), Vector3.ZERO)
+	var r := float(options.get("rose", 1.0))
+	var flat := xf * Transform3D(Basis().scaled(Vector3(k * r, k * r, 1.0)), Vector3.ZERO)
 	var small := flat * Transform3D(Basis().scaled(Vector3(0.9, 0.9, 1.0)), Vector3.ZERO)
 	fog_bank(flat, Vector2.ZERO, Vector2(108, 108), glow * 0.36, float(options.get("halo", 0.55)), 3.6, 0.0, 0.0, 0.85)
 	var rim := PS1Silhouette.new()
@@ -292,10 +358,20 @@ func cathedral(bearing := 0.0, distance := 400.0, rose_deg := 14.0, size := 1.0,
 	sheet.call(ruins, 0.3, 5.0, mist.call(-26.0, -70.0))
 	var bank := mist_color.lerp(Color(0.6, 0.66, 0.8), 0.12)
 	var thick := float(options.get("banks", 1.0))
+	flat = xf * Transform3D(Basis().scaled(Vector3(k, k, 1.0)), Vector3.ZERO)   # the banks keep their size
 	if thick > 0.0:
 		fog_bank(flat, Vector2(-20, -46), Vector2(380, 56), bank, 0.75 * thick, 5.5, 0.55, 0.03)
 		fog_bank(flat, Vector2(110, -18), Vector2(170, 28), bank, 0.45 * thick, 5.6, 0.8, -0.04)
 		fog_bank(flat, Vector2(-110, 10), Vector2(150, 28), bank, 0.4 * thick, 5.7, 0.85, 0.05)
+
+	var smoke := float(options.get("smoke", 0.0))
+	if smoke > 0.0:
+		var sooty := tone(-0.02)
+		for p: Array in [[-49.0, 104.0], [49.0, 114.0], [-126.0, 8.0], [0.0, 166.0]]:
+			var at := Vector2(p[0] * wide, p[1] * tall)
+			for i in 4:
+				fog_bank(flat, at + Vector2(16.0 + i * 25.0, 3.0 + i * 8.0), Vector2(40.0 + i * 20.0, 13.0 + i * 5.0), sooty,
+					smoke * (0.85 - i * 0.16), 4.6 + i * 0.05, 0.85, 0.05 + i * 0.01)
 
 	# 9. ash leaving the towers on the wind
 	var n := int(options.get("ash", 130))
@@ -305,7 +381,7 @@ func cathedral(bearing := 0.0, distance := 400.0, rose_deg := 14.0, size := 1.0,
 		for p: Array in [[Vector2(-49, 100), 0.35], [Vector2(0, 160), 0.4], [Vector2(49, 110), 0.25]]:
 			var at: Vector2 = p[0] * Vector2(wide, tall)
 			ash(xf.origin + side * at.x * k + Vector3(0, at.y * k, 0), Vector3(8, 8, 2) * k, int(n * p[1]), wind,
-				tone(0.02), 1.5 * k, 18.0, seed_ + int(at.x) + 80)
+				tone(0.02), 1.5 * k * (1.0 + smoke), 18.0, seed_ + int(at.x) + 80)
 
 	var group := Node3D.new()
 	group.name = "Cathedral"

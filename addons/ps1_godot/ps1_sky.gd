@@ -73,6 +73,59 @@ extends MeshInstance3D
 	set(v):
 		glow_bands = v
 		_set_param("glow_bands", v)
+## Torn clouds in two layers carried by the wind (0 = off): their dark mass, their lit edges.
+@export var torn := 0.0:
+	set(v):
+		torn = v
+		_set_param("torn", v)
+@export var torn_dark := Color(0.04, 0.05, 0.09):
+	set(v):
+		torn_dark = v
+		_set_param("torn_dark", v)
+@export var torn_lit := Color(0.2, 0.25, 0.38):
+	set(v):
+		torn_lit = v
+		_set_param("torn_lit", v)
+@export var torn_wind := Vector2(0.012, 0.003):
+	set(v):
+		torn_wind = v
+		_set_param("torn_wind", v)
+## A ragged band of colour low over the horizon (alpha = strength), its height and width as
+## dir.y, the direction where it is strongest and its strength elsewhere.
+@export var band_color := Color(0, 0, 0, 0):
+	set(v):
+		band_color = v
+		_set_param("band_color", v)
+@export var band_height := 0.08:
+	set(v):
+		band_height = v
+		_set_param("band_height", v)
+@export var band_width := 0.05:
+	set(v):
+		band_width = v
+		_set_param("band_width", v)
+@export var band_direction := Vector3(0, 0, -1):
+	set(v):
+		band_direction = v
+		_set_param("band_direction", v)
+@export var band_around := 0.45:
+	set(v):
+		band_around = v
+		_set_param("band_around", v)
+## A pale opening of sky around `lift_direction` (alpha = strength, `lift_size` in radians):
+## put a dark landmark in front of it.
+@export var lift_color := Color(0, 0, 0, 0):
+	set(v):
+		lift_color = v
+		_set_param("lift_color", v)
+@export var lift_direction := Vector3(0, 0.3, -1):
+	set(v):
+		lift_direction = v
+		_set_param("lift_direction", v)
+@export var lift_size := 0.5:
+	set(v):
+		lift_size = v
+		_set_param("lift_size", v)
 ## Dome radius; keep it inside the camera's far distance.
 @export var radius := 50.0
 
@@ -91,7 +144,8 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 16384.0
 	for k in ["zenith_color", "horizon_color", "stars", "moon_direction", "moon_color", "moon_size", "moon_halo", "glow_color", "glow_direction", "glow_spread", "glow_height", "glow_bands",
-			"clouds_color", "horizon_height"]:
+			"torn", "torn_dark", "torn_lit", "torn_wind", "band_color", "band_height", "band_width", "band_direction", "band_around", "lift_color", "lift_direction", "lift_size", 
+						"clouds_color", "horizon_height"]:
 		_set_param(k, get(k))
 	if clouds:
 		_set_param("clouds_tex", clouds)
