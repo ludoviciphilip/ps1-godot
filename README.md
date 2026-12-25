@@ -190,6 +190,8 @@ add_child(pond)
 PS1.flash($Enemy)                         # white flash, 0.12 s
 PS1.flash($Player, Color.RED, 0.2)
 ```
+A material can take only part of the flash, so eyes or teeth keep reading while the body blinks:
+`material.set_shader_parameter("flash_scale", 0.2)` (default 1; 0 ignores the flash).
 
 **Convert imported models (Blender .glb, .blend...)**
 ```gdscript

@@ -535,6 +535,11 @@ func _test_sprite() -> void:
 	sp.queue_free()
 
 func _test_convert() -> void:
+	var missing: Array[String] = []
+	for mode: String in PS1Convert.SHADERS:
+		if not (PS1Convert.SHADERS[mode] as Shader).get_shader_uniform_list().any(func(u): return u.name == "flash_scale"):
+			missing.append(mode)
+	check(missing.is_empty(), "every material mode has flash_scale %s" % [missing])
 	print("PS1Convert")
 	var sm := StandardMaterial3D.new()
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR

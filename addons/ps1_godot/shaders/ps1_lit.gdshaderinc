@@ -26,6 +26,9 @@ uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
 instance uniform vec4 ps1_uv_rect = vec4(1.0, 1.0, 0.0, 0.0);
 // Per-instance flash (hit feedback): rgb = color, a = amount. Set with PS1.flash().
 instance uniform vec4 ps1_flash = vec4(0.0);
+// How much of the instance flash this material takes (1 = all). Lower it on the surfaces that must
+// stay readable through a flash: eyes, teeth, a lantern that is itself the telegraph.
+uniform float flash_scale : hint_range(0.0, 1.0) = 1.0;
 // Per-instance dithered distance fade: xy = fade-in range, zw = fade-out range (0 = off).
 // Set by PS1LOD / PS1.draw_distance(). In and out use complementary dither patterns,
 // so two LOD levels cross-fade without holes or overlap.
@@ -131,7 +134,8 @@ void fragment() {
 		discard;
 	}
 #endif
-	albedo = mix(albedo, ps1_flash.rgb, ps1_flash.a);
+	float flash = ps1_flash.a * flash_scale;
+	albedo = mix(albedo, ps1_flash.rgb, flash);
 	vec3 rim = vec3(0.0);
 	if (ps1_rim.a > 0.0) {
 		vec3 n = normalize(NORMAL);
@@ -148,12 +152,12 @@ void fragment() {
 #ifdef PS1_UNLIT
 	// PS1 vertex colors were a 2x modulation (128 = 1.0): lets baked light go above 1.
 	vec3 vc = use_vertex_color ? COLOR.rgb * 2.0 : vec3(1.0);
-	ALBEDO = albedo * vc + emission_color * emission_energy + ps1_flash.rgb * ps1_flash.a * 0.6 + rim;
+	ALBEDO = albedo * vc + emission_color * emission_energy + ps1_flash.rgb * flash * 0.6 + rim;
 #else
 	if (use_vertex_color) {
 		albedo *= COLOR.rgb;
 	}
 	ALBEDO = albedo;
-	EMISSION = emission_color * emission_energy + ps1_flash.rgb * ps1_flash.a * 0.6 + rim;
+	EMISSION = emission_color * emission_energy + ps1_flash.rgb * flash * 0.6 + rim;
 #endif
 }
