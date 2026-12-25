@@ -11,6 +11,10 @@
 - PS1Gothic: `sluice_gate()` (riveted iron leaf with chains); `sewer()` takes `floor_surface` and
   `vault_surface`.
 - PS1Crypt: `kneeling_figure()`, faceless, with a tide mark for flooded halls.
+- **PS1Hoard** (new, a PS1Crypt): a mountain of lost things (`hoard()`: chairs, scraped portraits,
+  bells, spoons, shoes, bones, crates and candles; by seed, width, height and depth, with an
+  optional arched gap), the single things on their own, and the den around it: `broken_shaft()`,
+  `rat_hole()`, `hanging()` tails and roots.
 - PS1 materials: `flash_scale` (0..1, default 1) sets how much of `PS1.flash()` a surface takes,
   so eyes and teeth can stay readable while the rest of a body blinks.
 - **PS1SequenceSockets** (new): stone hollows that fill with embers as a `PS1Sequence` advances,
