@@ -12,7 +12,7 @@
 - PS1CryptKit: materials `earth`, `soot`, `scorch`, `moss`, `dust`, `crack`, `fungus`, `ember`;
   `add()` takes per piece material overrides; `torch()` takes a light color; `merge()` joins still
   pieces into one mesh per block and material, `cull_far()` stops drawing far flames and lights
-  and puts far particles to sleep.
+  and puts far particles to sleep, `drop_accent_lights()` switches off tiny lights once baked.
 - PS1Crypt: `ash_drift()` takes a surface name (earth, sand...).
 - PS1Textures: `earth()` and `stain(kind, color, seed)` (dithered cutout decals).
 - **PS1CryptMap** (new): a grid floor plan becomes a vaulted crypt shell: floor, walls, pointed

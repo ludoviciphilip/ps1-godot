@@ -133,6 +133,16 @@ func _process(dt: float) -> void:
 			p.visible = near
 			p.process_mode = Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
 
+## Call after the bake: switches off the little accent lights (glow of a fungus, an ember, a
+## candle stub) whose light is already baked into the level and hardly reaches a character.
+func drop_accent_lights(max_range := 2.7) -> int:
+	var n := 0
+	for l in lights:
+		if l is OmniLight3D and l.omni_range <= max_range:
+			l.visible = false
+			n += 1
+	return n
+
 ## Joins the still meshes of every piece added so far into one mesh per `block` meters, one
 ## surface per material: hundreds of draw calls become a few. Collisions stay where they are.
 ## Call it before the bake. Meshes with metadata (no_bake, no_cast...), sprites, and anything

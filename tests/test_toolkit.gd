@@ -1764,6 +1764,9 @@ func _test_crypt_decor() -> void:
 	var one: MeshInstance3D = k2.get_node("Block")
 	check(one.mesh.get_surface_count() == 2 and one.get_surface_override_material(0) != null, "decor: one surface per material")
 	check(k2.find_children("*", "CollisionShape3D", true, false).size() == 7, "decor: merge keeps the colliders")
+	k2.omni(Vector3.ZERO, Color.WHITE, 1.0, 2.0)
+	k2.omni(Vector3.ZERO, Color.WHITE, 1.0, 6.0)
+	check(k2.drop_accent_lights() == 1 and not k2.lights[0].visible and k2.lights[1].visible, "decor: accent lights off after the bake, the rest stay")
 	k2.free()
 	k2 = null
 	await get_tree().process_frame
