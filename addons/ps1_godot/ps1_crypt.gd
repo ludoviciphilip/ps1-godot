@@ -704,12 +704,13 @@ func _root_seg(a: Vector3, b: Vector3, ra: float, rb: float, floor_y: float) -> 
 		_col((lo + hi) * 0.5, (hi - lo) + Vector3.ONE * (ra + rb))
 
 ## A drift of ash heaped against a wall: the wall is at base.z, the pile spreads toward +Z with
-## an uneven toe. Keep it low (no collision, walk through it). "ash" surface.
-func ash_drift(base: Vector3, length := 3.0, depth := 0.9, height := 0.35, rot_y := 0.0, seed_ := 1) -> PS1Crypt:
+## an uneven toe. Keep it low (no collision, walk through it). "ash" surface, or `surface_`
+## (earth, sand...).
+func ash_drift(base: Vector3, length := 3.0, depth := 0.9, height := 0.35, rot_y := 0.0, seed_ := 1, surface_ := "ash") -> PS1Crypt:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	var old := _place(base, rot_y)
-	var prev := _use("ash")
+	var prev := _use(surface_)
 	var n := maxi(int(length / 0.45), 3)
 	var rows := []
 	for i in n + 1:

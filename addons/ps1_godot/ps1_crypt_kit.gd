@@ -53,19 +53,28 @@ static func default_materials() -> Dictionary:
 		groove = PS1.make(PS1Textures.flat(Color(0.3, 0.52, 0.78)), {mode = "unlit"}),
 		glow = PS1.make(PS1Textures.flat(Color(0.66, 0.82, 1.0)), {mode = "unlit"}),
 		wax = PS1.make(PS1Textures.wax(), {emission = Color(0.45, 0.27, 0.1), emission_energy = 0.7}),
+		earth = PS1.material(PS1Textures.earth(), Color(0.95, 0.92, 0.88)),
+		soot = PS1.make(PS1Textures.stain("streak", Color(0.11, 0.085, 0.08)), {mode = "cutout"}),
+		scorch = PS1.make(PS1Textures.stain("blot", Color(0.1, 0.085, 0.08), 33), {mode = "cutout"}),
+		moss = PS1.make(PS1Textures.stain("blot", Color(0.17, 0.3, 0.13), 41), {mode = "cutout"}),
+		dust = PS1.make(PS1Textures.stain("blot", Color(0.33, 0.32, 0.33), 47), {mode = "cutout"}),
+		crack = PS1.make(PS1Textures.stain("crack", Color(0.07, 0.065, 0.07), 53), {mode = "cutout"}),
+		fungus = PS1.make(PS1Textures.flat(Color(0.45, 0.88, 0.62)), {mode = "unlit"}),
+		ember = PS1.make(PS1Textures.flat(Color(1.0, 0.38, 0.08)), {mode = "unlit"}),
 	}
 
 ## A PS1Crypt builder set up for level pieces, drawing on `surface`.
-func piece(surface := "stone", uv_meters := 3.4) -> PS1Crypt:
-	var g := PS1Crypt.new()
+func piece(surface := "stone", uv_meters := 3.4) -> PS1CryptDecor:
+	var g := PS1CryptDecor.new()
 	g.uv_meters = uv_meters
 	g.max_edge = 1.2
 	g.surface(surface)
 	return g
 
-## Adds what the builder drew as a child of the kit.
-func add(g: PS1Gothic, node_name: String, collide := true) -> Node3D:
-	var n := g.build(materials, collide)
+## Adds what the builder drew as a child of the kit. `overrides` = {surface: material} for this
+## piece only (a darker, mossier or burnt version of the same stone in one wing).
+func add(g: PS1Gothic, node_name: String, collide := true, overrides := {}) -> Node3D:
+	var n := g.build(materials.merged(overrides, true) if not overrides.is_empty() else materials, collide)
 	n.name = node_name
 	add_child(n, true)
 	return n
@@ -110,14 +119,14 @@ func flame(pos: Vector3, size := Vector2(0.13, 0.22)) -> PS1Sprite:
 	return c
 
 ## Wall torch: `pos` = the cup (0.35 m out of the wall), `out` = away from the wall.
-func torch(pos: Vector3, out: Vector3, energy := 3.6, range_ := 5.5, shadow := true) -> void:
+func torch(pos: Vector3, out: Vector3, energy := 3.6, range_ := 5.5, shadow := true, color := CANDLE) -> void:
 	out = Vector3(out.x, 0, out.z).normalized()
 	var g := piece("iron", 1.0)
 	var tip := g.wall_torch(pos, out)
 	add(g, "Torch", false)
 	flame(tip, Vector2(0.42, 0.72))
 	soot.append(to_global(tip - out * 0.3 + Vector3(0, 0.1, 0)) if is_inside_tree() else transform * (tip - out * 0.3))
-	omni(tip + out * 0.2 + Vector3(0, 0.25, 0), CANDLE, energy, range_, shadow, 0.85)
+	omni(tip + out * 0.2 + Vector3(0, 0.25, 0), color, energy, range_, shadow, 0.85)
 
 ## Melted candles on the floor or a surface. energy 0 = no light of their own.
 func candles(pos: Vector3, count := 4, seed_ := 1, energy := 1.7, range_ := 3.0) -> void:

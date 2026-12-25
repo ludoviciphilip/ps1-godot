@@ -62,6 +62,8 @@ func _ready() -> void:
 	await _test_rim()
 	_test_crypt_paint()
 	await _test_crypt_map()
+	await _test_crypt_decor()
+	await _test_pool()
 	print("RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(1 if _fails else 0)
 
@@ -1650,3 +1652,109 @@ func _test_crypt_map() -> void:
 	s.rune_stele(Vector3.ZERO)
 	check(s._shapes.size() == 1 and absf(s.mesh().get_aabb().end.y - 2.4) < 0.05 and "groove" in s.surface_names, "crypt: rune stele, carved, one collider")
 	kit.queue_free()
+
+func _test_crypt_decor() -> void:
+	print("PS1CryptDecor")
+	var rub := PS1CryptDecor.new()
+	rub.rubble(Vector3.ZERO, 0.0, 1.6, 0.5, 0.5, 3)
+	var rb := rub.mesh().get_aabb()
+	check(rub._shapes.is_empty() and rb.position.z > -0.3 and rb.end.y < 0.9 and absf(rb.size.x - 1.6) < 0.6, "decor: rubble heap against its wall, no collision (%s)" % rb)
+	var br := PS1CryptDecor.new()
+	br.ceiling_breach(Vector3(0, 3, 0), 0.6)
+	br.mesh()
+	check("glow" in br.surface_names and "stone" in br.surface_names, "decor: breach with sky and broken lip")
+	var ra := PS1CryptDecor.new()
+	ra.root_arch(Vector3(-1, 2.5, 0), Vector3(1, 2.5, 0))
+	var ab := ra.mesh().get_aabb()
+	check(ab.size.x > 1.9 and ab.position.y > 1.2 and ra._shapes.is_empty(), "decor: root arch overhead")
+	var fu := PS1CryptDecor.new()
+	fu.fungi(Vector3.ZERO, 7)
+	fu.mesh()
+	check("fungus" in fu.surface_names and _tris(fu, "fungus") == 35, "decor: fungi caps")
+	var sk := PS1CryptDecor.new()
+	sk.skull(Vector3.ZERO)
+	check(_tris(sk, "bone") == 16 and _tris(sk, "dark") > 0, "decor: skull with eye sockets (%d tris)" % _tris(sk))
+	var wall := PS1CryptDecor.new()
+	wall.skull_wall(Vector3.ZERO, 0.0, 1.6, 1.8)
+	var wb := wall.mesh().get_aabb()
+	check(wb.position.z > -0.01 and wb.end.z < 0.25 and wb.end.y < 1.95 and wall._shapes.is_empty(), "decor: skull wall stands just proud of the wall (%s)" % wb)
+	check(_tris(wall) < 2200, "decor: skull wall within budget (%d)" % _tris(wall))
+	var heap := PS1CryptDecor.new()
+	heap.skull_heap(Vector3.ZERO, 0.0, 4)
+	check(heap.mesh().get_aabb().end.y > 0.6, "decor: skull heap")
+	var em := PS1CryptDecor.new()
+	em.embers(Vector3.ZERO)
+	em.mesh()
+	check("ember" in em.surface_names and em.mesh().get_aabb().end.y < 0.1, "decor: embers lie low")
+	var st := PS1CryptDecor.new()
+	st.surface("soot")
+	st.stain(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector2(1, 2))
+	var arr := st.mesh().surface_get_arrays(0)
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var uv_ok := true
+	for i in vs.size():
+		if absf(uv[i].x - (vs[i].x + 0.5)) > 0.01 or absf(uv[i].y - (2.0 - vs[i].y) / 2.0) > 0.01:
+			uv_ok = false
+	check(uv_ok and absf(st.mesh().get_aabb().position.z - 0.012) < 0.001, "decor: stain maps the whole texture, lifted off the wall")
+	var lit := PS1CryptDecor.new()
+	lit.litter(Rect2(-2, -2, 4, 4), 0.0, 60, 5)
+	check(lit.mesh().get_aabb().end.y < 0.065 and lit._shapes.is_empty(), "decor: litter stays under 6 cm")
+	var closed := PS1CryptDecor.new()
+	closed.reliquary(Vector3.ZERO)
+	var cb := closed.mesh().get_aabb()
+	check(cb.size.x < 1.1 and cb.size.z < 0.7 and cb.end.y < 0.52, "decor: reliquary fits a chest collider (%s)" % cb)
+	var opened := PS1CryptDecor.new()
+	opened.reliquary(Vector3.ZERO, 0.0, true)
+	opened.mesh()
+	check("glow" in opened.surface_names and not "glow" in closed.surface_names, "decor: open reliquary glows inside")
+	var lid := PS1CryptDecor.new()
+	lid.reliquary_lid()
+	var lb := lid.mesh().get_aabb()
+	check(lb.position.z > -0.02 and lb.end.z < 0.66 and lb.position.y > -0.05, "decor: lid hinged at its back edge (%s)" % lb)
+	var me := PS1CryptDecor.new()
+	me.memorial(Vector3.ZERO)
+	var mb := me.mesh().get_aabb()
+	check(mb.size.x < 1.25 and mb.end.y > 1.4 and mb.end.y < 1.6 and me._shapes.is_empty(), "decor: memorial (%s)" % mb)
+	var drift := PS1Crypt.new().ash_drift(Vector3.ZERO, 2.0, 0.6, 0.3, 0.0, 1, "earth")
+	drift.mesh()
+	check("earth" in drift.surface_names, "decor: drift of another soil")
+	for k in ["blot", "streak", "crack"]:
+		var img: Image = PS1Textures.stain(k).get_image()
+		var solid := 0
+		var soft := 0
+		for y in 64:
+			for x in 64:
+				var a := img.get_pixel(x, y).a
+				solid += int(a > 0.99)
+				soft += int(a > 0.01 and a < 0.99)
+		check(solid > 60 and solid < 3000 and soft == 0, "decor: %s stain is a cutout (%d px)" % [k, solid])
+	var kit := PS1CryptKit.new()
+	add_child(kit)
+	var g := kit.piece("stone")
+	g.box(Vector3.ZERO, Vector3.ONE)
+	var other: Material = kit.materials.slab
+	var n := kit.add(g, "Tinted", false, {stone = other})
+	check(n.get_surface_override_material(0) == other and kit.materials.stone != other, "decor: per piece material override")
+	kit.torch(Vector3(0, 2, 0), Vector3(1, 0, 0), 2.0, 4.0, false, Color.RED)
+	check(kit.lights[-1].light_color == Color.RED, "decor: torch of another colour")
+	await get_tree().process_frame
+	kit.free()
+
+func _test_pool() -> void:
+	print("PS1Pool")
+	var w := PS1Pool.new()
+	w.areas = [Rect2(0, 0, 2, 4), Rect2(2, 0, 2, 2)] as Array[Rect2]
+	var pts := PackedVector3Array()
+	for i in 30:
+		pts.append(Vector3(i, 0.5, 0))
+	w.points = pts
+	w.colors = PackedColorArray([Color.RED])
+	add_child(w)
+	await get_tree().process_frame
+	var ab := w.mesh.get_aabb()
+	check(absf(ab.size.x - 4.0) < 0.01 and absf(ab.size.z - 4.0) < 0.01 and absf(ab.position.y - w.level) < 0.001, "pool: covers its areas just above the floor")
+	var m: ShaderMaterial = w.material_override
+	check(int(m.get_shader_parameter("count")) == PS1Pool.MAX_POINTS, "pool: reflections capped at %d" % PS1Pool.MAX_POINTS)
+	check(w.has_meta("ps1_no_bake") and w.has_meta("ps1_no_audit") and w.find_children("*", "CollisionShape3D", true, false).is_empty(), "pool: visual only")
+	w.free()

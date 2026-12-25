@@ -487,6 +487,31 @@ level.soot_points = kit.soot
 The `PS1BakedLevel` options `mottle`, `damp_height`/`damp_tint` and `soot_points` paint patches,
 rising damp and flame stains into the bake.
 
+### Giving each wing its own face (PS1CryptDecor, PS1Pool)
+
+`kit.piece()` returns a `PS1CryptDecor` (a `PS1Crypt`), so the same builder also draws what tells
+one corridor from the next. Nothing here collides; place it against the faces that
+`map.wall_list()` gives you.
+
+```gdscript
+var g := kit.piece("stone", 2.0)
+g.rubble(wall.pos, wall.rot_y, 1.7, 0.45, 0.7, 3)        # collapse
+g.skull_wall(wall.pos, wall.rot_y, 1.6, 1.8)              # ossuary
+g.root_arch(Vector3(-0.8, 2.4, 0), Vector3(0.8, 2.6, 0))  # roots; see also roots(), fungi()
+g.surface("soot")
+g.stain(wall.pos + Vector3.UP * 1.3, wall.out, Vector2(1.2, 2.5))   # burnt
+kit.add(g, "Wing", false, {stone = my_darker_stone})      # per piece material overrides
+
+var water := PS1Pool.new()                                # flooded: mirrors the flames
+water.areas = [Rect2(-1, -8, 2, 8)]
+water.points = PackedVector3Array([Vector3(0.8, 0.5, -6)])
+add_child(water)
+```
+
+Also: `ceiling_breach()`, `block()`, `skull()`, `skull_heap()`, `embers()`, `litter()` (worn
+floor you can fight on), `reliquary()` / `reliquary_lid()` (a chest; hang the lid on a hinge
+node) and `memorial()`.
+
 ## Interiors: halls, libraries, throne rooms (1.15)
 
 `PS1Gothic` builds furniture and vertical interiors with the same box-projected, vertex-lit
