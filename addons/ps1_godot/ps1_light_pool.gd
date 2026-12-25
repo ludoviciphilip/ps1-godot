@@ -29,7 +29,7 @@ extends MeshInstance3D
 
 func _init() -> void:
 	var m := ShaderMaterial.new()
-	m.shader = preload("res://addons/ps1_godot/shaders/ps1_pool.gdshader")
+	m.shader = preload("res://addons/ps1_godot/shaders/ps1_light_pool.gdshader")
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	set_meta("ps1_no_bake", true)
