@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- PS1 materials: `flash_scale` (0..1, default 1) sets how much of `PS1.flash()` a surface takes,
+  so eyes and teeth can stay readable while the rest of a body blinks.
 - **PS1SequenceSockets** (new): stone hollows that fill with embers as a `PS1Sequence` advances,
   go dark on a wrong step and stay lit once solved, also after loading a save.
 - **PS1DoubleDoor** (new): arched double door with iron bands that swings open with an event
