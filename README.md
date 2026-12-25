@@ -512,6 +512,9 @@ Also: `ceiling_breach()`, `block()`, `skull()`, `skull_heap()`, `embers()`, `lit
 floor you can fight on), `reliquary()` / `reliquary_lid()` (a chest; hang the lid on a hinge
 node) and `memorial()`.
 
+Once everything is placed, `kit.merge()` (before the bake; pass the pieces that move in `keep`)
+and `kit.cull_far()` keep the draw calls and the per frame cost of a big level low.
+
 ## Interiors: halls, libraries, throne rooms (1.15)
 
 `PS1Gothic` builds furniture and vertical interiors with the same box-projected, vertex-lit

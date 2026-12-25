@@ -64,21 +64,45 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, subdivide := true) -> 
 	if subdivide:
 		nu = clampi(int(ceil(maxf(A.distance_to(B), D.distance_to(C)) / max_edge)), 1, 24)
 		nv = clampi(int(ceil(maxf(A.distance_to(D), B.distance_to(C)) / max_edge)), 1, 24)
+	# no lambdas or temporary arrays here: every vertex of a level goes through this loop
+	var mapped := _uv_fn.is_valid()
 	for i in nu:
+		var u0 := float(i) / nu
+		var u1 := float(i + 1) / nu
+		var a0 := A.lerp(B, u0)
+		var a1 := A.lerp(B, u1)
+		var d0 := D.lerp(C, u0)
+		var d1 := D.lerp(C, u1)
 		for j in nv:
-			var u0 := float(i) / nu; var u1 := float(i + 1) / nu
-			var v0 := float(j) / nv; var v1 := float(j + 1) / nv
-			var p := func(u: float, v: float) -> Vector3:
-				return A.lerp(B, u).lerp(D.lerp(C, u), v)
-			_tri(st, p.call(u0, v0), p.call(u1, v0), p.call(u1, v1), n)
-			_tri(st, p.call(u0, v0), p.call(u1, v1), p.call(u0, v1), n)
+			var v0 := float(j) / nv
+			var v1 := float(j + 1) / nv
+			var p00 := a0.lerp(d0, v0)
+			var p10 := a1.lerp(d1, v0)
+			var p11 := a1.lerp(d1, v1)
+			var p01 := a0.lerp(d0, v1)
+			if mapped:
+				_tri(st, p00, p10, p11, n)
+				_tri(st, p00, p11, p01, n)
+				continue
+			var t00 := _uv(p00, n)
+			var t11 := _uv(p11, n)
+			st.set_normal(n); st.set_uv(t00); st.add_vertex(p00)
+			st.set_uv(t11); st.add_vertex(p11)
+			st.set_uv(_uv(p10, n)); st.add_vertex(p10)
+			st.set_uv(t00); st.add_vertex(p00)
+			st.set_uv(_uv(p01, n)); st.add_vertex(p01)
+			st.set_uv(t11); st.add_vertex(p11)
 
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> void:
 	# Godot front faces are clockwise: emit a, c, b for a counter-clockwise quad
-	for p in [a, c, b]:
-		st.set_normal(n)
-		st.set_uv(_uv_fn.call(p, n) if _uv_fn.is_valid() else _uv(p, n))
-		st.add_vertex(p)
+	var mapped := _uv_fn.is_valid()
+	st.set_normal(n)
+	st.set_uv(_uv_fn.call(a, n) if mapped else _uv(a, n))
+	st.add_vertex(a)
+	st.set_uv(_uv_fn.call(c, n) if mapped else _uv(c, n))
+	st.add_vertex(c)
+	st.set_uv(_uv_fn.call(b, n) if mapped else _uv(b, n))
+	st.add_vertex(b)
 
 ## Quad/triangle wound so its front faces AWAY from `center` (organic shapes, where working out
 ## the winding by hand is error-prone).

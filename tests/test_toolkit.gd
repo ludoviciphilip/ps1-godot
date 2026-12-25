@@ -1738,6 +1738,34 @@ func _test_crypt_decor() -> void:
 	check(n.get_surface_override_material(0) == other and kit.materials.stone != other, "decor: per piece material override")
 	kit.torch(Vector3(0, 2, 0), Vector3(1, 0, 0), 2.0, 4.0, false, Color.RED)
 	check(kit.lights[-1].light_color == Color.RED, "decor: torch of another colour")
+	var k2 := PS1CryptKit.new()
+	add_child(k2)
+	for i in 3:
+		var b := k2.piece("stone")
+		b.box(Vector3(i * 2.0, 1, 1), Vector3.ONE)
+		b.surface("iron")
+		b.box(Vector3(i * 2.0, 3, 1), Vector3.ONE * 0.2)
+		k2.add(b, "B")
+	var door := k2.piece("stone")
+	door.box(Vector3(1, 1, 3), Vector3.ONE)
+	var keep := k2.add(door, "Door")
+	var tris_before := 0
+	for mi: MeshInstance3D in k2.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			tris_before += mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX].size() / 3
+	var blocks := k2.merge(14.0, [keep])
+	var meshes := k2.find_children("*", "MeshInstance3D", true, false)
+	var tris_after := 0
+	for mi: MeshInstance3D in meshes:
+		for s in mi.mesh.get_surface_count():
+			var a := mi.mesh.surface_get_arrays(s)
+			tris_after += (a[Mesh.ARRAY_INDEX].size() if a[Mesh.ARRAY_INDEX] else a[Mesh.ARRAY_VERTEX].size()) / 3
+	check(blocks == 1 and meshes.size() == 2 and tris_after == tris_before, "decor: merge joins still pieces, keeps the moving one (%d meshes, %d/%d tris)" % [meshes.size(), tris_after, tris_before])
+	var one: MeshInstance3D = k2.get_node("Block")
+	check(one.mesh.get_surface_count() == 2 and one.get_surface_override_material(0) != null, "decor: one surface per material")
+	check(k2.find_children("*", "CollisionShape3D", true, false).size() == 7, "decor: merge keeps the colliders")
+	k2.free()
+	k2 = null
 	await get_tree().process_frame
 	kit.free()
 

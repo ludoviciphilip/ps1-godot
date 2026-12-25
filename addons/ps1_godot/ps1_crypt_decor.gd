@@ -17,12 +17,14 @@ class_name PS1CryptDecor
 extends PS1Crypt
 
 ## A box tilted any way (fallen blocks, broken beams), on the current surface.
-func block(center: Vector3, size: Vector3, basis := Basis()) -> PS1CryptDecor:
+func block(center: Vector3, size: Vector3, basis := Basis(), bottom := true) -> PS1CryptDecor:
 	var h := size * 0.5
 	var c := func(x: float, y: float, z: float) -> Vector3: return center + basis * Vector3(x * h.x, y * h.y, z * h.z)
 	for f in [[Vector3(0, 0, 1), [-1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1]], [Vector3(0, 0, -1), [1, -1, -1, -1, -1, -1, -1, 1, -1, 1, 1, -1]],
 			[Vector3(1, 0, 0), [1, -1, 1, 1, -1, -1, 1, 1, -1, 1, 1, 1]], [Vector3(-1, 0, 0), [-1, -1, -1, -1, -1, 1, -1, 1, 1, -1, 1, -1]],
 			[Vector3(0, 1, 0), [-1, 1, 1, 1, 1, 1, 1, 1, -1, -1, 1, -1]], [Vector3(0, -1, 0), [-1, -1, -1, 1, -1, -1, 1, -1, 1, -1, -1, 1]]]:
+		if not bottom and f[0] == Vector3(0, -1, 0):
+			continue
 		var q: Array = f[1]
 		_face(basis * (f[0] as Vector3), c.call(q[0], q[1], q[2]), c.call(q[3], q[4], q[5]), c.call(q[6], q[7], q[8]), c.call(q[9], q[10], q[11]))
 	return self
@@ -33,7 +35,7 @@ func rubble(base: Vector3, rot_y := 0.0, length := 1.6, depth := 0.5, height := 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	var old := _place(base, rot_y)
-	var n := maxi(int(length * depth * 14.0), 6)
+	var n := maxi(int(length * depth * 10.0), 6)
 	for i in n:
 		var t := rng.randf_range(-0.5, 0.5)
 		var z := pow(rng.randf(), 1.4)
@@ -41,7 +43,7 @@ func rubble(base: Vector3, rot_y := 0.0, length := 1.6, depth := 0.5, height := 
 		var s := rng.randf_range(0.13, 0.3) * (1.0 - z * 0.4)
 		block(Vector3(t * length, maxf(crest * rng.randf_range(0.4, 1.0), s * 0.25), z * depth + 0.06),
 			Vector3(s * rng.randf_range(1.0, 1.7), s * 0.8, s),
-			Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))))
+			Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))), false)
 	xform = old
 	return self
 
@@ -109,7 +111,8 @@ func fungi(base: Vector3, count := 7, radius := 0.3, seed_ := 1, normal := Vecto
 	return self
 
 ## A skull looking along `facing` (horizontal): cranium, jaw and two dark eye sockets.
-func skull(center: Vector3, r := 0.11, facing := Vector3(0, 0, 1)) -> PS1CryptDecor:
+## back_side=false skips the back of the cranium (skulls set against a wall).
+func skull(center: Vector3, r := 0.11, facing := Vector3(0, 0, 1), back_side := true) -> PS1CryptDecor:
 	var f := Vector3(facing.x, 0, facing.z).normalized()
 	var x := Vector3.UP.cross(f)
 	var at := func(a: float, b: float, c: float) -> Vector3: return center + x * a * r + Vector3.UP * b * r + f * c * r
@@ -123,7 +126,8 @@ func skull(center: Vector3, r := 0.11, facing := Vector3(0, 0, 1)) -> PS1CryptDe
 		var a: Vector3 = face[i]
 		var b: Vector3 = face[(i + 1) % 8]
 		tri_away(center, mid, a, b)
-		tri_away(center, back, a, b)
+		if back_side:
+			tri_away(center, back, a, b)
 	_cur = "dark"
 	for s: float in [-1.0, 1.0]:
 		var e: Vector3 = at.call(s * 0.43, 0.2, 1.04)
@@ -146,7 +150,11 @@ func skull_wall(base: Vector3, rot_y := 0.0, width := 1.6, height := 1.8, seed_ 
 			var x := -width * 0.5 + 0.05
 			while x < width * 0.5 - 0.03:
 				var c := Vector3(x, y - 0.03 + rng.randf_range(-0.015, 0.015), 0.11 + rng.randf_range(-0.02, 0.03))
-				block(c, Vector3(0.07, 0.07, 0.04), Basis(Vector3.BACK, rng.randf() * PI))
+				var turn := rng.randf() * PI   # only the sawn end shows
+				var u := Vector3(cos(turn), sin(turn), 0) * 0.048
+				var v := Vector3(-u.y, u.x, 0)
+				var tip := c + Vector3(0, 0, 0.02)
+				_face(Vector3(0, 0, 1), tip + u, tip + v, tip - u, tip - v)
 				x += 0.09
 			y += 0.11
 		else:
@@ -154,13 +162,13 @@ func skull_wall(base: Vector3, rot_y := 0.0, width := 1.6, height := 1.8, seed_ 
 			while x < width * 0.5 - 0.09:
 				if rng.randf() > 0.06:
 					skull(Vector3(x + rng.randf_range(-0.015, 0.015), y, 0.07), rng.randf_range(0.092, 0.11),
-						Vector3(rng.randf_range(-0.3, 0.3), 0, 1))
+						Vector3(rng.randf_range(-0.3, 0.3), 0, 1), false)
 				x += 0.215
 			y += 0.205
 		_cur = prev
 		course += 1
 	var back := _use("dark")
-	_face(Vector3(0, 0, 1), Vector3(-width * 0.5, 0, 0.015), Vector3(width * 0.5, 0, 0.015), Vector3(width * 0.5, height - 0.05, 0.015), Vector3(-width * 0.5, height - 0.05, 0.015), true)
+	_face(Vector3(0, 0, 1), Vector3(-width * 0.5, 0, 0.015), Vector3(width * 0.5, 0, 0.015), Vector3(width * 0.5, height - 0.05, 0.015), Vector3(-width * 0.5, height - 0.05, 0.015))
 	_cur = back
 	xform = old
 	return self
@@ -229,11 +237,12 @@ func litter(area: Rect2, y := 0.0, count := 40, seed_ := 1, bone_share := 0.4) -
 			var l := rng.randf_range(0.09, 0.2)
 			limb(p - d * l, p + d * l, 0.016, 0.016, 3)
 			for s: float in [-1.0, 1.0]:
-				block(p + d * l * s, Vector3(0.06, 0.028, 0.045), Basis(Vector3.UP, -a))
+				var k := p + d * l * s + Vector3(0, 0.014, 0)
+				_face(Vector3.UP, k + d * 0.035, k + Vector3(-d.z, 0, d.x) * 0.026, k - d * 0.035, k - Vector3(-d.z, 0, d.x) * 0.026)
 			_cur = prev
 		else:
 			var s := rng.randf_range(0.035, 0.11)
-			block(p - Vector3(0, s * 0.12, 0), Vector3(s * 1.3, s * 0.45, s), Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3)))
+			block(p - Vector3(0, s * 0.12, 0), Vector3(s * 1.3, s * 0.45, s), Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3)), false)
 	return self
 
 # ------------------------------------------------------------------ props the player uses
