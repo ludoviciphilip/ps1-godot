@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- PS1FootLock: `attach_limbs()` pins any number of named `[upper, lower, end]` chains (creatures,
+  hands on the floor), with `release_time` and `keep_rotation`. `attach()` behaves as before.
 - **PS1Vista** (new): painted far scenery drawn past the far plane: `cathedral()` (a colossal
   ruined church with a burning rose window, gable, spires, flying buttresses, mist at its feet and
   ash on the wind), `valley()` (mountains, an ember horizon line, bridges and ruined keeps in

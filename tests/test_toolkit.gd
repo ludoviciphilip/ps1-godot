@@ -291,6 +291,59 @@ func _test_foot_lock() -> void:
 	check(lock.steps_taken > 0 and absf(p2.z - body.position.z) < 0.1, "foot lock: steps to catch up (%d steps, foot z %.2f body z %.2f)" % [lock.steps_taken, p2.z, body.position.z])
 	lock.enable(false)
 	body.queue_free()
+	await _test_limb_lock()
+
+## attach_limbs: four limbs with their own bone names on a turning body.
+func _test_limb_lock() -> void:
+	var body := Node3D.new()
+	body.position = Vector3(420, 0, 0)
+	add_child(body)
+	var sk := Skeleton3D.new()
+	body.add_child(sk)
+	sk.add_bone("root")
+	sk.set_bone_rest(0, Transform3D(Basis(), Vector3(0, 0.6, 0)))
+	sk.set_bone_pose(0, sk.get_bone_rest(0))
+	var chains: Array = []
+	for k in 4:
+		var side := 1.0 if k % 2 == 0 else -1.0
+		var z := 0.5 if k < 2 else -0.5
+		var parent := 0
+		var names: Array = []
+		for part: Array in [["upper", Vector3(side * 0.1, 0, z)], ["lower", Vector3(side * 0.45, 0.3, 0)],
+				["end", Vector3(side * 0.3, -0.85, 0)]]:
+			var bi := sk.add_bone("%s_%d" % [part[0], k])
+			sk.set_bone_parent(bi, parent)
+			sk.set_bone_rest(bi, Transform3D(Basis(), part[1]))
+			sk.set_bone_pose(bi, Transform3D(Basis(), part[1]))
+			parent = bi
+			names.append("%s_%d" % [part[0], k])
+		chains.append(names)
+	var lock := PS1FootLock.attach_limbs(sk, chains, body)
+	check(lock != null and lock._legs.size() == 4, "limb lock: finds the four chains")
+	lock.fade_in = 0.0
+	lock.stride = 0.5
+	lock.keep_rotation = true
+	lock.enable(true)
+	var end := sk.find_bone("end_0")
+	var seen := [Transform3D()]
+	sk.skeleton_updated.connect(func(): seen[0] = sk.global_transform * sk.get_bone_global_pose(end))
+	var tick := func(frames: int) -> void:
+		for i in frames:
+			sk.set_bone_pose(0, sk.get_bone_rest(0))
+			await get_tree().process_frame
+	await tick.call(5)
+	var a: Transform3D = seen[0]
+	body.rotate_y(0.25)
+	await tick.call(5)
+	var b: Transform3D = seen[0]
+	var drift := Vector2(b.origin.x - a.origin.x, b.origin.z - a.origin.z).length()
+	check(drift < 0.03, "limb lock: planted end stays while the body turns (%.3f m)" % drift)
+	check(a.basis.x.angle_to(b.basis.x) < 0.02, "limb lock: planted end keeps its orientation")
+	body.position.z -= 5.0   # teleport: it re-plants instead of stepping across the room
+	await tick.call(3)
+	check(absf(seen[0].origin.z - body.position.z) < 1.5 and lock.steps_taken == 0, "limb lock: a teleport re-plants")
+	lock.enable(false)
+	body.queue_free()
 
 func _test_blade_trail() -> void:
 	print("PS1BladeTrail")

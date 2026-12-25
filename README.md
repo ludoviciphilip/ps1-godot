@@ -405,6 +405,19 @@ var feet := PS1FootLock.attach(skeleton, self)   # self = the CharacterBody3D (i
 feet.enable(state == ATTACK)                     # each frame; fades in/out
 ```
 
+Creatures with other bone names or more limbs use `attach_limbs` with `[upper, lower, end]`
+chains, typically to keep a straight-line walk from skating while the body turns:
+
+```gdscript
+var hands := PS1FootLock.attach_limbs(skeleton, [["upper_L", "fore_L", "hand_L"],
+		["upper_R", "fore_R", "hand_R"]], self)
+hands.stride = 0.45          # only takes a step of its own past this drift
+hands.lift_height = 0.015    # the animation raised the end this much: let it go
+hands.release_time = 0.14    # ...easing back onto the animation
+hands.keep_rotation = true   # long fingers don't sweep the floor
+hands.enable(state != ATTACK)
+```
+
 `PS1BladeTrail` draws the arc a sword sweeps (edge line, colored body, streaks, sparks):
 
 ```gdscript
