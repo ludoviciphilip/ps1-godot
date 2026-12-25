@@ -212,6 +212,11 @@ static func flagstones() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 ## Dark slate roof tiles (spires, roofs). Rows of rounded scales.
+## Big courtyard flagstones: two staggered rows of wide slabs per tile, dark joints, a worn
+## light edge and broad patches (3-4 value bands, no noise), for a floor seen from above.
+static func great_flags(base := Color(0.27, 0.29, 0.37), seed_ := 41) -> ImageTexture:
+	return _masonry(seed_, base, [34, 30, 36, 28], 26, 46, 2, 0.3, 0.6)
+
 static func slate_roof() -> ImageTexture:
 	var img := _img()
 	var n := _noise(53, 0.2)
@@ -413,11 +418,15 @@ static func _block(img: Image, x: int, y: int, w: int, h: int, pal: Array, rng: 
 			var row := y + i if from_top else y + h - 1 - i
 			_fill(img, px + (pw - run) / 2 + (i / 5) % 3, row, run, 1, shade)
 
-static func _masonry(seed_: int, base: Color, courses: Array, min_w: int, max_w: int, joint: int, cracks: float) -> ImageTexture:
+static func _masonry(seed_: int, base: Color, courses: Array, min_w: int, max_w: int, joint: int, cracks: float,
+		contrast := 1.0) -> ImageTexture:
 	var img := _img(128)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	var pal := [base * 1.42, base * 1.06, base * 0.8, base * 0.58, base * 0.3]
+	if contrast != 1.0:   # quieter floors: pull every band toward the face value
+		for i in pal.size():
+			pal[i] = (base * 0.84).lerp(pal[i], contrast)
 	img.fill(pal[4])
 	var y := 0
 	var last := -1

@@ -747,6 +747,120 @@ func heater_shield(center: Vector3, width := 0.56, height := 0.72, bow := 0.06, 
 	_cur = old
 	return self
 
+## A collapsed wall: stone piers of uneven height along X (rot_y turns it), jagged on top,
+## with fallen blocks at its foot. `min_h`..`height` = how ragged; each run collides.
+func broken_wall(base: Vector3, length: float, height: float, thickness := 0.8, rot_y := 0.0, seed_ := 1,
+		min_h := 0.3, rubble := true) -> PS1Gothic:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var old := xform
+	xform = xform * Transform3D(Basis(Vector3.UP, rot_y), base)
+	var n := maxi(int(round(length / 0.9)), 1)
+	var w := length / n
+	var h := lerpf(min_h, height, rng.randf())
+	for i in n:
+		h = clampf(h + rng.randf_range(-0.35, 0.35) * height, min_h, height)
+		var x := -length * 0.5 + w * (i + 0.5)
+		box(Vector3(x, h * 0.5, 0), Vector3(w + 0.01, h, thickness))
+		if rng.randf() < 0.6 and h > 0.6:   # a loose block left on top
+			box(Vector3(x + rng.randf_range(-0.15, 0.15), h + 0.13, 0), Vector3(w * 0.55, 0.26, thickness * 0.8),
+				rng.randf_range(-0.2, 0.2), true, false)
+		if rubble and rng.randf() < 0.55:
+			var s := rng.randf_range(0.22, 0.55)
+			rock(Vector3(x, s * 0.25, (thickness * 0.5 + s * 0.4) * (1.0 if rng.randf() < 0.5 else -1.0)),
+				Vector3(s, s * 0.7, s), seed_ * 31 + i)
+	xform = old
+	return self
+
+## A free-standing gothic arch of a ruined cloister or nave: two piers `spring` tall, `span`
+## apart (inner), with the pointed moulding over them. `keep` = how much of the arch survived:
+## 1 = whole, 0.5 = only the left half, 0 = two bare piers. `top` > 0 adds wall over the arch,
+## broken along its upper edge. Only the piers collide.
+func ruin_arch(base: Vector3, span := 3.0, spring := 3.0, pier := 0.8, rot_y := 0.0, keep := 1.0, top := 0.0,
+		seed_ := 1, segments := 6) -> PS1Gothic:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var old := xform
+	xform = xform * Transform3D(Basis(Vector3.UP, rot_y), base)
+	for s: float in [-1.0, 1.0]:
+		var x := s * (span + pier) * 0.5
+		box(Vector3(x, 0.2, 0), Vector3(pier * 1.35, 0.4, pier * 1.35))
+		var h := spring if (keep > 0.0 or s < 0) else spring * rng.randf_range(0.6, 0.85)
+		box(Vector3(x, h * 0.5, 0), Vector3(pier, h, pier))
+		box(Vector3(x, h - 0.1, 0), Vector3(pier * 1.3, 0.24, pier * 1.3), 0.0, true, false)   # impost
+		# a slim shaft on each face, the gothic cluster
+		for z: float in [-1.0, 1.0]:
+			box(Vector3(x, h * 0.5, z * pier * 0.56), Vector3(pier * 0.28, h - 0.3, pier * 0.14), 0.0, false, false)
+	var inner := arch_outline(span, spring, segments)
+	var outer := arch_outline(span + pier * 1.5, spring, segments)
+	var n := inner.size() - 1
+	var z0 := pier * 0.42
+	var limit := int(round(clampf(keep, 0.0, 1.0) * n))
+	for i in range(1, n - 1):
+		if i > limit:
+			break
+		var i0 := inner[i]; var i1 := inner[i + 1]; var o0 := outer[i]; var o1 := outer[i + 1]
+		var f := func(p: Vector2, z: float) -> Vector3: return Vector3(p.x, p.y, z)
+		quad(f.call(i0, z0), f.call(i1, z0), f.call(o1, z0), f.call(o0, z0), false)
+		quad(f.call(i0, -z0), f.call(o0, -z0), f.call(o1, -z0), f.call(i1, -z0), false)
+		quad(f.call(i0, z0), f.call(i0, -z0), f.call(i1, -z0), f.call(i1, z0), false)
+		quad(f.call(o1, z0), f.call(o1, -z0), f.call(o0, -z0), f.call(o0, z0), false)
+		if i == limit or i == n - 2:
+			quad(f.call(i1, z0), f.call(i1, -z0), f.call(o1, -z0), f.call(o1, z0), false)
+	if top > 0.0:
+		var apex := spring + (span + pier * 1.5) * 0.866
+		var total := span + pier * 2.0
+		var m := maxi(int(total / 0.6), 3)
+		for i in m:
+			var x0 := -total * 0.5 + total * i / m
+			var x := x0 + total / m * 0.5
+			if x > lerpf(-total * 0.5, total * 0.5, clampf(keep, 0.0, 1.0)):
+				continue
+			# the wall starts on the back of the arch at this x
+			var y0 := spring
+			for k in range(1, outer.size() - 2):
+				var a := outer[k]; var b := outer[k + 1]
+				if x >= minf(a.x, b.x) and x <= maxf(a.x, b.x) and absf(b.x - a.x) > 0.001:
+					y0 = lerpf(a.y, b.y, (x - a.x) / (b.x - a.x)) - 0.05
+			var y1 := apex + top * rng.randf_range(0.25, 1.0)
+			box(Vector3(x, (y0 + y1) * 0.5, 0), Vector3(total / m + 0.01, y1 - y0, pier * 0.7), 0.0, true, false)
+	xform = old
+	return self
+
+## A thick, twisted dead tree (a silhouette piece for the edge of a view): bent trunk, a few
+## crooked boughs ending in claws. Use a dark bark material. The trunk collides.
+func gnarled_tree(base: Vector3, height := 6.0, seed_ := 1, rot_y := 0.0) -> PS1Gothic:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var old := xform
+	xform = xform * Transform3D(Basis(Vector3.UP, rot_y), base)
+	var r := height * 0.075
+	var p0 := Vector3.ZERO
+	var p1 := Vector3(rng.randf_range(0.0, 0.06) * height, height * 0.3, 0)
+	var p2 := Vector3(-rng.randf_range(0.02, 0.08) * height, height * 0.55, rng.randf_range(-0.04, 0.04) * height)
+	var p3 := Vector3(rng.randf_range(0.0, 0.05) * height, height * 0.78, 0)
+	limb(p0, p1, r * 1.25, r * 0.85, 6)
+	limb(p1, p2, r * 0.85, r * 0.62, 6)
+	limb(p2, p3, r * 0.62, r * 0.36, 5)
+	for i in 4:   # roots
+		var a := TAU * (i + rng.randf_range(-0.2, 0.2)) / 4.0
+		limb(Vector3(0, height * 0.07, 0), Vector3(cos(a) * r * 3.2, 0.02, sin(a) * r * 3.2), r * 0.6, r * 0.12, 4)
+	for b: Array in [[p1, -1.0, 0.36, 0.55], [p2, 1.0, 0.4, 0.6], [p3, -1.0, 0.3, 0.45], [p3, 1.0, 0.22, 0.35], [p2, -1.0, 0.24, 0.4]]:
+		var at: Vector3 = b[0]
+		var s: float = b[1]
+		var out: float = float(b[2]) * height
+		var br: float = r * float(b[3])
+		var elbow := at + Vector3(s * out * 0.55, out * rng.randf_range(0.15, 0.45), rng.randf_range(-0.2, 0.2) * out)
+		var tip := elbow + Vector3(s * out * rng.randf_range(0.35, 0.6), out * rng.randf_range(-0.05, 0.55), rng.randf_range(-0.2, 0.2) * out)
+		limb(at, elbow, br, br * 0.62, 4)
+		limb(elbow, tip, br * 0.62, br * 0.14, 4)
+		for k in 2:   # claws
+			var m := elbow.lerp(tip, 0.3 + 0.4 * k)
+			limb(m, m + Vector3(s * out * rng.randf_range(0.05, 0.25), out * rng.randf_range(0.12, 0.34) * (1.0 if k == 0 else -0.5), rng.randf_range(-0.1, 0.1) * out), br * 0.3, br * 0.05, 3)
+	_solid(Vector3(0, height * 0.22, 0), Vector3(r * 2.0, height * 0.44, r * 2.0))
+	xform = old
+	return self
+
 ## Gothic pier: plinth, octagonal shaft, capital. `broken` > 0 cuts it at that fraction with a
 ## slanted break (ruins).
 func column(base: Vector3, radius: float, height: float, broken := 0.0) -> PS1Gothic:

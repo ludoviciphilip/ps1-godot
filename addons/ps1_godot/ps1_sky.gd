@@ -18,6 +18,16 @@ extends MeshInstance3D
 	set(v):
 		clouds = v
 		_set_param("clouds_tex", v)
+## Color (alpha = strength) of the clouds, and how high the horizon color reaches (0..1 of the
+## dome) before it turns into the zenith color.
+@export var clouds_color := Color(0.25, 0.27, 0.35, 1.0):
+	set(v):
+		clouds_color = v
+		_set_param("clouds_color", v)
+@export var horizon_height := 0.25:
+	set(v):
+		horizon_height = v
+		_set_param("horizon_height", v)
 @export var stars := 0.6:
 	set(v):
 		stars = v
@@ -70,7 +80,8 @@ func _ready() -> void:
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 16384.0
-	for k in ["zenith_color", "horizon_color", "stars", "moon_direction", "moon_size", "moon_halo", "glow_color", "glow_direction", "glow_spread", "glow_height"]:
+	for k in ["zenith_color", "horizon_color", "stars", "moon_direction", "moon_size", "moon_halo", "glow_color", "glow_direction", "glow_spread", "glow_height",
+			"clouds_color", "horizon_height"]:
 		_set_param(k, get(k))
 	if clouds:
 		_set_param("clouds_tex", clouds)
