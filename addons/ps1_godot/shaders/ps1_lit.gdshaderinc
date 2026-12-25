@@ -54,7 +54,21 @@ float ps1_bayer(vec2 frag) {
 	return (PS1_BAYER[p.y * 4 + p.x] + 0.5) / 16.0;
 }
 
+#ifdef PS1_WIND
+// Cloth in the wind: UV2.x = how free the vertex is (0 at the attachment, 1 at the tail).
+uniform float wind_strength = 0.25;
+uniform float wind_speed = 3.2;
+#endif
+
 void vertex() {
+#ifdef PS1_WIND
+	{
+		float free = UV2.x;
+		float ph = TIME * wind_speed + dot(MODEL_MATRIX[3].xyz, vec3(1.3, 0.7, 2.1));
+		VERTEX.z += sin(ph - free * 6.5) * wind_strength * free;
+		VERTEX.y += sin(ph * 0.63 - free * 4.0) * wind_strength * 0.45 * free;
+	}
+#endif
 	mat4 mv = MODELVIEW_MATRIX;
 #if defined(PS1_BILLBOARD) || defined(PS1_BILLBOARD_Y)
 	vec3 scl = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));

@@ -74,6 +74,13 @@ func _far(g: GeometryInstance3D) -> void:
 	g.set_meta("ps1_no_bake", true)
 	g.set_meta("ps1_no_audit", true)
 
+## Lightning on the sheets (0..1); glowing parts stay as they are. See PS1Backdrop.flashed.
+func set_flash(v: float) -> void:
+	for mi: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		var m := mi.material_override as ShaderMaterial
+		if m:
+			m.set_shader_parameter("flash", v)
+
 ## A soft, see-through bank (fog, or a halo of light): an oval `size` metres across, centred on
 ## `center` in the sheet's plane. `density` 0..1; `patchy` breaks it into drifting clumps.
 func fog_bank(xf: Transform3D, center: Vector2, size: Vector2, color: Color, density: float, order: float,
@@ -136,7 +143,10 @@ func ash(origin: Vector3, extent: Vector3, count := 90, wind := Vector3(70, 22, 
 ## it just above your walls, inside the camera's view); `size` scales everything around it
 ## (1 = about 40 degrees wide). Options: {ash = 120, halo = 0.5, width = 1.0 (stretch sideways
 ## without moving the rose), height = 1.0 (same, upward), aura = 0.95 (dithered pale
-## haze behind the church; 0 when your sky already glows there), wind = Vector3(...)}.
+## haze behind the church; 0 when your sky already glows there), mist = 1.0 (how much the mist
+## swallows the body of the church: lower it to read the facade), banks = 1.0 (density of the
+## drifting fog banks in front of it), body = false (true adds the dark mass of nave and
+## transepts behind the front, so the church reads as one solid thing), wind = Vector3(...)}.
 ## Returns the node holding it (hide or move it as one).
 func cathedral(bearing := 0.0, distance := 400.0, rose_deg := 14.0, size := 1.0, seed_ := 1, options := {}) -> Node3D:
 	var k := distance / 400.0 * size
@@ -147,7 +157,7 @@ func cathedral(bearing := 0.0, distance := 400.0, rose_deg := 14.0, size := 1.0,
 	var first := get_child_count()
 	var mist := func(top: float, low: float, amount := 1.0) -> Dictionary:
 		# mist from `low` (full) to `top` (clear), in the drawing's metres relative to the rose
-		return {mist_height = cy + low * k * tall, mist_fade = (top - low) * k * tall, mist_amount = amount}
+		return {mist_height = cy + low * k * tall, mist_fade = (top - low) * k * tall, mist_amount = amount * float(options.get("mist", 1.0))}
 	var sheet := func(s: PS1Silhouette, haze: float, order: float, opt: Dictionary) -> void:
 		add_sheet(s, xf * Transform3D(Basis().scaled(Vector3(k * wide, k * tall, 1.0)), Vector3.ZERO), tone(haze), order, opt)
 
@@ -163,6 +173,18 @@ func cathedral(bearing := 0.0, distance := 400.0, rose_deg := 14.0, size := 1.0,
 	ghost.spire(-72, 104, 9, 38).spire(-40, 104, 9, 46).pinnacle(-84, 40, 7, 50)
 	ghost.rect(60, -90, 72, 40).spire(66, 40, 14, 52)
 	sheet.call(ghost, 0.62, 1.0, mist.call(30.0, -110.0, 0.9))
+
+	if bool(options.get("body", false)):
+		# nave, transepts and their roofs: what stands between the front and the outer towers
+		var body := PS1Silhouette.new()
+		for s: float in [-1.0, 1.0]:
+			body.poly(PackedVector2Array([Vector2(s * 56, -130), Vector2(s * 128, -130), Vector2(s * 128, -14), Vector2(s * 104, -2),
+				Vector2(s * 88, 16), Vector2(s * 56, 6)]) if s > 0 else PackedVector2Array([Vector2(s * 128, -130), Vector2(s * 56, -130),
+				Vector2(s * 56, 6), Vector2(s * 88, 16), Vector2(s * 104, -2), Vector2(s * 128, -14)]))
+			for i in 4:
+				body.pinnacle(s * (70.0 + i * 16.0), 4.0 - i * 6.0, 4, 22)
+		body.rect(-60, -130, 60, -6)
+		sheet.call(body, 0.13, 1.9, mist.call(-20.0, -90.0, 0.8))
 
 	# 2. outer towers, broken, and the piers that carry the flying buttresses
 	var back := PS1Silhouette.new()
@@ -269,9 +291,11 @@ func cathedral(bearing := 0.0, distance := 400.0, rose_deg := 14.0, size := 1.0,
 	ruins.ragged(-70, 70, -150, -84, 6, 16, seed_ + 24)
 	sheet.call(ruins, 0.3, 5.0, mist.call(-26.0, -70.0))
 	var bank := mist_color.lerp(Color(0.6, 0.66, 0.8), 0.12)
-	fog_bank(flat, Vector2(-20, -46), Vector2(380, 56), bank, 0.75, 5.5, 0.55, 0.03)
-	fog_bank(flat, Vector2(110, -18), Vector2(170, 28), bank, 0.45, 5.6, 0.8, -0.04)
-	fog_bank(flat, Vector2(-110, 10), Vector2(150, 28), bank, 0.4, 5.7, 0.85, 0.05)
+	var thick := float(options.get("banks", 1.0))
+	if thick > 0.0:
+		fog_bank(flat, Vector2(-20, -46), Vector2(380, 56), bank, 0.75 * thick, 5.5, 0.55, 0.03)
+		fog_bank(flat, Vector2(110, -18), Vector2(170, 28), bank, 0.45 * thick, 5.6, 0.8, -0.04)
+		fog_bank(flat, Vector2(-110, 10), Vector2(150, 28), bank, 0.4 * thick, 5.7, 0.85, 0.05)
 
 	# 9. ash leaving the towers on the wind
 	var n := int(options.get("ash", 130))

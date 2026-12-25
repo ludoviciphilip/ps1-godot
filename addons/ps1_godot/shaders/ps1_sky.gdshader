@@ -23,6 +23,7 @@ uniform vec3 glow_direction = vec3(1.0, 0.0, 0.0);   // a glowing patch of horiz
 uniform vec4 glow_color : source_color = vec4(0.0, 0.0, 0.0, 0.0);   // alpha = strength
 uniform float glow_spread = 6.0;        // bigger = narrower patch
 uniform float glow_height = 0.35;
+uniform float glow_bands = 4.0;        // more bands are dithered: no visible ring at the edge
 uniform float flash = 0.0;              // lightning: lights the clouds and the sky for a moment
 
 varying vec3 dir;
@@ -54,7 +55,13 @@ void fragment() {
 	// Horizon glow (quantized in 4 bands, PS1-style).
 	vec2 gd = normalize(glow_direction.xz + vec2(1e-5));
 	float g = pow(max(dot(normalize(d.xz + vec2(1e-5)), gd), 0.0), glow_spread) * (1.0 - smoothstep(0.0, glow_height, d.y)) * smoothstep(-0.12, 0.0, d.y);
-	c += glow_color.rgb * floor(g * glow_color.a * 4.0 + 0.5) / 4.0;
+	float th = 0.5;
+	if (glow_bands > 4.5) {
+		ivec2 cell2 = ivec2(FRAGCOORD.xy * ps1_snap_resolution.y / VIEWPORT_SIZE.y) % 4;
+		const float B[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+		th = (B[cell2.y * 4 + cell2.x] + 0.5) / 16.0;
+	}
+	c += glow_color.rgb * floor(g * glow_color.a * glow_bands + th) / glow_bands;
 	// Moon halo (two hard rings) and the moon.
 	float r2 = moon_size * moon_size;
 	c += moon_color.rgb * moon_halo * (step(1.0 - r2 * 9.0, m) * 0.12 + step(1.0 - r2 * 3.5, m) * 0.12);

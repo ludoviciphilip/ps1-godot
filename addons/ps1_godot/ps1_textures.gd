@@ -681,3 +681,57 @@ static func stain(kind := "blot", base := Color(0.08, 0.07, 0.07), seed_ := 31) 
 				var t := n.get_noise_2d(x * 2.3 + 40.0, y * 2.3)
 				img.set_pixel(x, y, pal[0] if t < -0.15 else (pal[1] if t < 0.25 else pal[2]))
 	return ImageTexture.create_from_image(img)
+
+## Front plate of a headstone: carved lines of lettering that someone scraped away with a blade
+## (the names are gone, only strokes and gouges are left). Map the full 0..1 UV on the plate.
+static func epitaph(base := Color(0.4, 0.42, 0.5), seed_ := 37) -> ImageTexture:
+	var img := _img()
+	var n := _noise(seed_, 0.09)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	for y in 64:
+		for x in 64:
+			var v := 0.5 + 0.5 * n.get_noise_2d(x, y)
+			var k := 0.82 if v < 0.45 else (1.0 if v < 0.68 else 1.12)
+			img.set_pixel(x, y, base * Color(k, k, k, 1.0))
+	var dark := base * Color(0.42, 0.42, 0.45, 1.0)
+	var lit := base * Color(1.45, 1.45, 1.45, 1.0)
+	# three rows of glyph-like cuts (never real letters)
+	for row in 3:
+		var y0 := 10 + row * 15
+		var x := 8 + rng.randi_range(0, 4)
+		while x < 54:
+			var h := rng.randi_range(6, 8)
+			_fill(img, x, y0, 2, h, dark)
+			_fill(img, x + 2, y0 + 1, 1, h - 1, lit)
+			if rng.randf() < 0.6:
+				_fill(img, x, y0 + rng.randi_range(0, h - 2), 5, 2, dark)
+			x += rng.randi_range(6, 9)
+	# the scraping: long slanted gouges through the rows, pale where the stone is fresh
+	for i in 9:
+		var p := Vector2(rng.randf_range(4, 46), 9 + (i % 3) * 15 + rng.randf_range(-1, 7))
+		var d := Vector2(1.0, rng.randf_range(-0.28, 0.28)).normalized()
+		for j in rng.randi_range(12, 24):
+			var q := Vector2i(p + d * j)
+			if q.x >= 0 and q.x < 63 and q.y >= 0 and q.y < 62:
+				_fill(img, q.x, q.y, 2, 1, lit)
+				_fill(img, q.x, q.y + 1, 2, 1, dark)
+	return ImageTexture.create_from_image(img)
+
+## Weathered cloth with torn holes and a frayed edge, for PS1Banner (alpha = holes). The cloth
+## runs along +U from the pole (u = 0) to the torn tail (u = 1).
+static func tatters(cloth := Color(0.1, 0.1, 0.16), seed_ := 43) -> ImageTexture:
+	var img := _img_rgba()
+	var n := _noise(seed_, 0.07)
+	var holes := _noise(seed_ + 1, 0.11)
+	for y in 64:
+		for x in 64:
+			var v := 0.5 + 0.5 * n.get_noise_2d(x * 0.6, y * 2.0)
+			var k := 0.72 if v < 0.42 else (1.0 if v < 0.66 else 1.25)
+			var c := Color(cloth.r * k, cloth.g * k, cloth.b * k, 1.0)
+			if y < 3 or y > 60:
+				c = Color(cloth.r * 1.6, cloth.g * 1.6, cloth.b * 1.6, 1.0)   # worn hem catches light
+			if x > 20 and holes.get_noise_2d(x, y) > 0.52 - 0.4 * float(x - 20) / 44.0:
+				c.a = 0.0
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)

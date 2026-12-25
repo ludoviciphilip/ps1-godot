@@ -325,6 +325,36 @@ pool.position = fire_position + Vector3(0, 0.02, 0)
 add_child(pool)
 ```
 
+### Set pieces: seals, doors, banners and ground mist
+
+```gdscript
+var door := PS1DoubleDoor.new()       # arched iron-bound leaves; visual (block it yourself)
+door.variable = "gate_open"           # swings open when the event variable reaches 1
+add_child(door)
+
+var seal := PS1SequenceSockets.new()  # one hollow per step of a PS1Sequence
+add_child(seal)
+seal.add_socket(Vector3(0, 5, 0))     # add_socket(pos, parent = null), faces +Z
+seal.add_socket(Vector3(-0.7, 3.9, 0))
+seal.add_socket(Vector3(0.7, 3.9, 0))
+seal.follow(my_sequence)              # embers per right step, dark on a wrong one
+
+var flag := PS1Banner.new()           # torn pennant in the wind (or hanging = true)
+flag.length = 3.0
+add_child(flag)
+
+var mist := PS1GroundMist.new()       # drifting low fog, walk-through
+mist.size = Vector2(16, 10)
+add_child(mist)
+```
+
+Stonework to go with them: `PS1Gothic.headstone()` (names scraped away: surface `"epitaph"`,
+texture `PS1Textures.epitaph()`), `chain()`, `crenels(..., broken, seed_)` and
+`rampart(..., broken, seed_)`, and `PS1Crypt.sentinel()` (a faceless guardian with a greatsword).
+Over a `PS1Backdrop`, `lightning` can light a `PS1Vista` too:
+`backdrop.flashed.connect(vista.set_flash)` and `backdrop.bolt_order = 0.9` puts the bolt behind
+the landmark. `PS1Sky.glow_bands = 32` removes the ring of a bright horizon glow.
+
 ## Creatures, cave-ins and sewers
 
 **PS1Creature** builds low-poly creatures from a body plan (body segments, leg pairs, head,

@@ -63,6 +63,9 @@ func _ready() -> void:
 	_test_crypt_paint()
 	await _test_crypt_map()
 	_test_silhouette()
+	await _test_stonework()
+	await _test_banner_mist()
+	await _test_door_sockets()
 	await _test_far_vista()
 	_test_ruins()
 	await _test_crypt_decor()
@@ -1859,3 +1862,144 @@ func _test_pool() -> void:
 	check(int(m.get_shader_parameter("count")) == PS1Pool.MAX_POINTS, "pool: reflections capped at %d" % PS1Pool.MAX_POINTS)
 	check(w.has_meta("ps1_no_bake") and w.has_meta("ps1_no_audit") and w.find_children("*", "CollisionShape3D", true, false).is_empty(), "pool: visual only")
 	w.free()
+
+func _verts(g: PS1Gothic) -> int:
+	var m := g.mesh()
+	var n := 0
+	for s in m.get_surface_count():
+		n += (m.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	return n
+
+func _test_stonework() -> void:
+	print("Stonework, chain, headstone, sentinel")
+	var whole := PS1Gothic.new()
+	whole.crenels(Vector3.ZERO, 20.0)
+	var broken := PS1Gothic.new()
+	broken.crenels(Vector3.ZERO, 20.0, 0.8, 0.6, 0.7, 0.55, 0.0, 0.6, 3)
+	var again := PS1Gothic.new()
+	again.crenels(Vector3.ZERO, 20.0, 0.8, 0.6, 0.7, 0.55, 0.0, 0.6, 3)
+	check(broken.mesh().get_aabb() == again.mesh().get_aabb() and _verts(broken) != _verts(whole), "crenels: broken merlons, deterministic")
+	var walk := PS1Gothic.new()
+	walk.rampart(Vector3.ZERO, 12.0, 4.0, 5.0, 1.1, true, [], 0.5, 2)
+	var sound := PS1Gothic.new()
+	sound.rampart(Vector3.ZERO, 12.0, 4.0, 5.0)
+	check(walk._shapes.size() == sound._shapes.size(), "rampart: breaking merlons keeps the colliders")
+	var c := PS1Gothic.new()
+	c.chain(Vector3(0, 3, 0), Vector3(2, 0, 0), 0.4)
+	var box := c.mesh().get_aabb()
+	check(box.position.y < 0.2 and box.end.y > 2.8 and box.end.x > 1.8 and c._shapes.is_empty(), "chain: spans its ends, no collision")
+	var h := PS1Gothic.new()
+	for k in 3:
+		h.headstone(Vector3(k, 0, 0), 0.6, 1.0, 0.0, 0.1, k)
+	h.mesh()
+	check(h.surface_names.has("epitaph") and h._shapes.size() == 3, "headstone: scraped front plate, one collider each")
+	var loose := PS1Gothic.new()
+	loose.props_collide = false
+	loose.headstone(Vector3.ZERO)
+	check(loose._shapes.is_empty(), "headstone: props_collide off")
+	var s := PS1Crypt.new()
+	s.surface("stone")
+	s.sentinel(Vector3.ZERO, 2.4)
+	var sb := s.mesh().get_aabb()
+	check(sb.end.y > 2.25 and sb.end.y < 2.5 and sb.position.y > -0.05 and s._shapes.size() == 1, "sentinel: stands %.2f m from %.2f, %d collider" % [sb.end.y, sb.position.y, s._shapes.size()])
+	var e := PS1Textures.epitaph().get_image()
+	var cloth := PS1Textures.tatters().get_image()
+	check(e.get_width() == 64 and cloth.get_pixel(1, 32).a > 0.9 and _holes(cloth) > 40, "textures: epitaph and tattered cloth")
+
+func _holes(img: Image) -> int:
+	var n := 0
+	for y in 64:
+		for x in 64:
+			if img.get_pixel(x, y).a < 0.5:
+				n += 1
+	return n
+
+func _test_banner_mist() -> void:
+	print("PS1Banner, PS1GroundMist, far scenery options")
+	var b := PS1Banner.new()
+	b.length = 3.0
+	add_child(b)
+	await get_tree().process_frame
+	var ab := b.cloth.mesh.get_aabb()
+	check(ab.end.x > 1.6 and ab.end.x <= 3.01 and b.cloth.has_meta("ps1_no_bake") and b.find_children("*", "CollisionShape3D", true, false).is_empty(), "banner: torn cloth along +X, visual only")
+	check(b.get_node_or_null("Pole") != null and (b.cloth.material_override as ShaderMaterial).get_shader_parameter("wind_strength") == b.wind, "banner: pole and wind")
+	b.hanging = true
+	b.pole = 0.0
+	b.build()
+	check(b.cloth.mesh.get_aabb().position.y < -1.5, "banner: hanging goes down")
+	b.free()
+	var m := PS1GroundMist.new()
+	m.size = Vector2(8, 4)
+	m.layers = 2
+	add_child(m)
+	check(m.get_child_count() == 2 and is_equal_approx(m.get_child(1).position.y, m.height) and m.get_child(0).has_meta("ps1_no_audit"), "ground mist: flat layers, not audited")
+	m.free()
+	var v := PS1Vista.new()
+	add_child(v)
+	var bare := v.cathedral(0.0, 400.0, 10.0, 1.0, 1, {ash = 0})
+	var full := v.cathedral(0.0, 400.0, 10.0, 1.0, 1, {ash = 0, body = true})
+	var thin := v.cathedral(0.0, 400.0, 10.0, 1.0, 1, {ash = 0, banks = 0.0})
+	check(full.get_child_count() == bare.get_child_count() + 1 and thin.get_child_count() == bare.get_child_count() - 3, "vista: cathedral body and fog banks are options")
+	v.set_flash(0.7)
+	check(((bare.get_child(0) as GeometryInstance3D).material_override as ShaderMaterial).get_shader_parameter("flash") == 0.7, "vista: lightning flash")
+	var bd := PS1Backdrop.new()
+	add_child(bd)
+	var seen := [0.0]
+	bd.flashed.connect(func(x): seen[0] = maxf(seen[0], x))
+	bd._set_flash(0.5)
+	check(seen[0] == 0.5 and bd.bolt_order == 9.5, "backdrop: flashed signal, bolt order")
+	bd.free()
+	v.free()
+	var sky := PS1Sky.new()
+	sky.glow_bands = 32.0
+	sky.moon_color = Color(0.5, 0.6, 0.7)
+	add_child(sky)
+	var sm := sky.material_override as ShaderMaterial
+	check(sm.get_shader_parameter("glow_bands") == 32.0 and sm.get_shader_parameter("moon_color") == Color(0.5, 0.6, 0.7), "sky: glow bands and moon color")
+	sky.free()
+
+func _test_door_sockets() -> void:
+	print("PS1DoubleDoor, PS1SequenceSockets")
+	PS1Events.reset()
+	var d := PS1DoubleDoor.new()
+	d.variable = "test_gate"
+	d.duration = 0.05
+	add_child(d)
+	check(not d.is_open and d.left.position.x < 0.0 and absf(d.top_at(0.0) - (d.spring + d.rise)) < 0.001, "door: two leaves, arched head")
+	PS1Events.set_var("test_gate", 1)
+	await get_tree().create_timer(0.3).timeout
+	check(d.is_open and absf(d.left.rotation.y - deg_to_rad(d.swing_degrees)) < 0.01, "door: opens with the variable")
+	var again := PS1DoubleDoor.new()
+	again.variable = "test_gate"
+	add_child(again)
+	check(again.is_open and again.right.rotation.y < -1.0, "door: already open when loaded")
+	d.free()
+	again.free()
+	var seq := PS1Sequence.new()
+	seq.name = "TestSeal"
+	seq.order = PackedStringArray(["a", "b", "c"])
+	add_child(seq)
+	var s := PS1SequenceSockets.new()
+	add_child(s)
+	for k in 3:
+		s.add_socket(Vector3(k, 0, 0))
+	s.follow(seq)
+	check(s.lit_count() == 0 and not s.sockets[0].get_node("Fire").visible, "sockets: all dark")
+	seq.step("a")
+	seq.step("b")
+	check(s.lit_count() == 2 and s.sockets[1].get_node("Fire").visible and not s.sockets[2].get_node("Fire").visible, "sockets: one per right step")
+	seq.step("b")
+	check(s.lit_count() == 0 and not s.sockets[0].get_node("Fire").visible, "sockets: a wrong step puts them out")
+	for id in ["a", "b", "c"]:
+		seq.step(id)
+	check(s.lit_count() == 3, "sockets: all lit when solved")
+	var loaded := PS1SequenceSockets.new()
+	add_child(loaded)
+	for k in 3:
+		loaded.add_socket(Vector3(k, 2, 0))
+	loaded.follow(seq)
+	check(loaded.lit_count() == 3 and loaded.find_children("*", "CollisionShape3D", true, false).is_empty(), "sockets: lit after loading a solved save")
+	s.free()
+	loaded.free()
+	seq.free()
+	PS1Events.reset()

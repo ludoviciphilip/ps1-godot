@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- **PS1SequenceSockets** (new): stone hollows that fill with embers as a `PS1Sequence` advances,
+  go dark on a wrong step and stay lit once solved, also after loading a save.
+- **PS1DoubleDoor** (new): arched double door with iron bands that swings open with an event
+  variable (already open when loaded).
+- **PS1Banner** (new, with `ps1_banner.gdshader`): torn pennants and hanging standards waving in
+  the wind.
+- **PS1GroundMist** (new): drifting low fog over a floor.
+- PS1Gothic: `headstone()` (scraped epitaph plate), `chain()`, broken merlons in `crenels()` and
+  `rampart()` (`broken`, `seed_`).
+- PS1Crypt: `sentinel()`, a faceless armoured guardian with a greatsword.
+- PS1Textures: `epitaph()`, `tatters()`.
+- PS1Vista: `set_flash()`; `cathedral()` options `body`, `mist`, `banks`.
+- PS1Backdrop: `flashed` signal (to light other scenery) and `bolt_order`.
+- PS1Sky: `glow_bands` (dithered, ringless horizon glow) and `moon_color`.
 - **PS1Vista** (new): painted far scenery drawn past the far plane: `cathedral()` (a colossal
   ruined church with a burning rose window, gable, spires, flying buttresses, mist at its feet and
   ash on the wind), `valley()` (mountains, an ember horizon line, bridges and ruined keeps in

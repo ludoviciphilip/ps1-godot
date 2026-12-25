@@ -529,6 +529,40 @@ func faceless_figure(base: Vector3, height := 2.4, variant := 0) -> PS1Crypt:
 	xform = old
 	return self
 
+## A faceless guardian in armour, resting both hands on the pommel of a greatsword whose point
+## stands on the ground before it (facing +Z, `height` m, feet at `base`). The statue that
+## watches a grave or a sealed gate. Current surface: the stone. Collides as one box.
+func sentinel(base: Vector3, height := 2.4) -> PS1Crypt:
+	var old := xform
+	xform = xform * Transform3D(Basis(), base)
+	var k := height / 2.4
+	for s: float in [-1.0, 1.0]:
+		limb(Vector3(s * 0.22, 0.12, 0.02) * k, Vector3(s * 0.16, 0.98, 0.0) * k, 0.1 * k, 0.15 * k, 6)
+		box(Vector3(s * 0.22, 0.07, 0.1) * k, Vector3(0.22, 0.14, 0.34) * k, 0.0, false, false)
+		box(Vector3(s * 0.19, 0.55, 0.11) * k, Vector3(0.2, 0.14, 0.12) * k, 0.0, true, false)   # knee
+	lathe(Vector3(0, 0.62, -0.02) * k, PackedVector2Array([Vector2(0.4, 0.0) * k, Vector2(0.27, 0.34) * k, Vector2(0.23, 0.56) * k,
+		Vector2(0.34, 1.0) * k, Vector2(0.3, 1.12) * k, Vector2(0.11, 1.2) * k]), 8)
+	for s: float in [-1.0, 1.0]:
+		var shoulder := Vector3(s * 0.38, 1.7, 0.0) * k
+		spindle(shoulder, 0.36 * k, 0.1 * k, 0.19 * k, 0.1 * k, 6, 0.85, 0.2)
+		var elbow := Vector3(s * 0.45, 1.3, 0.1) * k
+		limb(shoulder, elbow, 0.1 * k, 0.08 * k, 6)
+		limb(elbow, Vector3(s * 0.07, 1.36, 0.4) * k, 0.085 * k, 0.07 * k, 6)
+		box(Vector3(s * 0.07, 1.37, 0.41) * k, Vector3(0.13, 0.12, 0.14) * k, 0.0, true, false)
+	# helm: a smooth bucket with a low crest, nothing on the face
+	lathe(Vector3(0, 1.84, 0.02) * k, PackedVector2Array([Vector2(0.12, 0.0) * k, Vector2(0.19, 0.08) * k, Vector2(0.19, 0.3) * k,
+		Vector2(0.13, 0.42) * k, Vector2(0.0, 0.47) * k]), 8)
+	box(Vector3(0, 2.29, 0.0) * k, Vector3(0.05, 0.09, 0.3) * k, 0.0, true, false)
+	# the greatsword
+	box(Vector3(0, 0.66, 0.44) * k, Vector3(0.12, 1.18, 0.04) * k, 0.0, false, false)
+	tri_away(Vector3(0, 0.5, 0.0) * k, Vector3(-0.06, 0.08, 0.465) * k, Vector3(0.06, 0.08, 0.465) * k, Vector3(0, 0.0, 0.45) * k)
+	box(Vector3(0, 1.26, 0.44) * k, Vector3(0.46, 0.07, 0.09) * k, 0.0, true, false)
+	box(Vector3(0, 1.38, 0.44) * k, Vector3(0.06, 0.2, 0.06) * k, 0.0, true, false)
+	box(Vector3(0, 1.5, 0.44) * k, Vector3(0.11, 0.09, 0.09) * k, 0.0, true, false)
+	_col(Vector3(0, height * 0.48, 0.1 * k), Vector3(0.9, height * 0.96, 0.75) * Vector3(k, 1.0, k))
+	xform = old
+	return self
+
 ## A standing tomb lid with a faceless effigy, leaning on a wall: its back at base.z, facing +Z.
 ## `variant` 0..2 (see faceless_figure), `state` "whole", "cracked" (a broken corner, fissures,
 ## rubble) or "fallen" (the stump stays, the rest lies along the wall). Collides as one box

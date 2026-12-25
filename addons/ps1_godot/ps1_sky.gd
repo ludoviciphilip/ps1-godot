@@ -36,6 +36,10 @@ extends MeshInstance3D
 	set(v):
 		moon_direction = v
 		_set_param("moon_direction", v)
+@export var moon_color := Color(0.85, 0.88, 0.95):
+	set(v):
+		moon_color = v
+		_set_param("moon_color", v)
 ## Apparent moon size (radius, in radians-ish) and a glow ring around it.
 @export var moon_size := 0.035:
 	set(v):
@@ -63,6 +67,12 @@ extends MeshInstance3D
 	set(v):
 		glow_height = v
 		_set_param("glow_height", v)
+## Steps of the horizon glow. 4 = hard PS1 bands (a bright glow shows the outline of its last
+## band as a curve in the sky); 32 or more melts it away with ordered dither.
+@export var glow_bands := 4.0:
+	set(v):
+		glow_bands = v
+		_set_param("glow_bands", v)
 ## Dome radius; keep it inside the camera's far distance.
 @export var radius := 50.0
 
@@ -80,7 +90,7 @@ func _ready() -> void:
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 16384.0
-	for k in ["zenith_color", "horizon_color", "stars", "moon_direction", "moon_size", "moon_halo", "glow_color", "glow_direction", "glow_spread", "glow_height",
+	for k in ["zenith_color", "horizon_color", "stars", "moon_direction", "moon_color", "moon_size", "moon_halo", "glow_color", "glow_direction", "glow_spread", "glow_height", "glow_bands",
 			"clouds_color", "horizon_height"]:
 		_set_param(k, get(k))
 	if clouds:

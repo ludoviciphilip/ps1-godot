@@ -21,6 +21,13 @@ extends Node3D
 
 ## A lightning strike: strength 0..1 and the direction it came from (play thunder a bit later).
 signal lightning(strength: float, direction: Vector3)
+## The brightness of the flash, every frame of its flicker (0..1): feed it to other scenery
+## (`backdrop.flashed.connect(vista.set_flash)`).
+signal flashed(value: float)
+
+## Draw order of the bolt among the far layers (9.5 = in front of all of them; a low value puts
+## it behind a PS1Vista landmark).
+var bolt_order := 9.5
 
 const SHADER := preload("res://addons/ps1_godot/shaders/ps1_backdrop.gdshader")
 
@@ -464,7 +471,7 @@ func strike(strength := 1.0) -> void:
 			w *= 0.9
 		_bolt.mesh = st.commit()
 		# drawn like the far layers (past the far plane), full color
-		var bm := _mat(Color(0.92, 0.95, 1.0), 0.0, 9.5, true)   # in front of every far layer
+		var bm := _mat(Color(0.92, 0.95, 1.0), 0.0, bolt_order, true)
 		bm.set_shader_parameter("mist_height", -1.0e6)
 		_bolt.material_override = bm
 		_bolt.extra_cull_margin = 16384.0
@@ -487,6 +494,7 @@ var _next_strike := 0.0
 var _bolt: MeshInstance3D
 
 func _set_flash(v: float) -> void:
+	flashed.emit(v)
 	if _sky:
 		_sky.set_flash(v)
 	if _flash_light:

@@ -226,13 +226,29 @@ func spire(base: Vector3, radius: float, height: float, sides := 8, rot := 0.0) 
 	return self
 
 ## Battlements along X: merlons of `merlon` width with `gap` between, on top of y = `base.y`.
-func crenels(base: Vector3, length: float, height := 0.8, thickness := 0.6, merlon := 0.7, gap := 0.55, rot_y := 0.0) -> PS1Gothic:
+## `broken` 0..1: that share of the merlons is missing or snapped to a stump (deterministic per
+## `seed_`).
+func crenels(base: Vector3, length: float, height := 0.8, thickness := 0.6, merlon := 0.7, gap := 0.55, rot_y := 0.0,
+		broken := 0.0, seed_ := 1) -> PS1Gothic:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
 	var n := maxi(int((length + gap) / (merlon + gap)), 1)
 	var used := n * merlon + (n - 1) * gap
 	var b := Basis(Vector3.UP, rot_y)
 	for i in n:
 		var x := -used * 0.5 + merlon * 0.5 + i * (merlon + gap)
-		box(base + b * Vector3(x, height * 0.5, 0), Vector3(merlon, height, thickness), rot_y, false, false)
+		var h := height
+		var wide := merlon
+		if broken > 0.0 and rng.randf() < broken:
+			if rng.randf() < 0.4:
+				continue
+			h = height * rng.randf_range(0.2, 0.55)
+			wide = merlon * rng.randf_range(0.55, 0.9)
+			tri(base + b * Vector3(x - wide * 0.5, h, thickness * 0.5), base + b * Vector3(x + wide * 0.5, h, thickness * 0.5),
+				base + b * Vector3(x - wide * 0.25, h + height * 0.3, thickness * 0.5))
+			tri(base + b * Vector3(x + wide * 0.5, h, thickness * 0.5), base + b * Vector3(x - wide * 0.5, h, thickness * 0.5),
+				base + b * Vector3(x - wide * 0.25, h + height * 0.3, thickness * 0.5))
+		box(base + b * Vector3(x, h * 0.5, 0), Vector3(wide, h, thickness), rot_y, false, false)
 	return self
 
 ## Curtain wall along X centered at `base` (on the ground), with battlements.
@@ -702,7 +718,8 @@ func belfry(base: Vector3, size := 3.2, height := 4.2, rot_y := 0.0) -> Vector3:
 ## falling off) with merlons on the OUTER side (+X when `outer_right`, else -X). `gaps` =
 ## [Vector3(side, z_from, z_to)] openings in a parapet (side -1 = -X, 1 = +X), z measured
 ## from start along the walk (0..length), for stairs, balconies and doors.
-func rampart(start: Vector3, length: float, width := 4.0, drop := 8.0, parapet := 1.1, outer_right := true, gaps: Array = []) -> PS1Gothic:
+func rampart(start: Vector3, length: float, width := 4.0, drop := 8.0, parapet := 1.1, outer_right := true, gaps: Array = [],
+		broken := 0.0, seed_ := 1) -> PS1Gothic:
 	var hw := width * 0.5
 	var z0 := start.z; var z1 := start.z - length
 	var zc := (z0 + z1) * 0.5
@@ -730,7 +747,7 @@ func rampart(start: Vector3, length: float, width := 4.0, drop := 8.0, parapet :
 			var outer: bool = (side > 0.0) == outer_right
 			if outer:
 				var xf_old := xform
-				crenels(Vector3(x, start.y + parapet, m), b2 - a, 0.75, 0.5, 0.75, 0.6, PI / 2.0)
+				crenels(Vector3(x, start.y + parapet, m), b2 - a, 0.75, 0.5, 0.75, 0.6, PI / 2.0, broken, seed_ + int(a * 3.0))
 				xform = xf_old
 	return self
 
@@ -1000,6 +1017,78 @@ func pinnacle(base: Vector3, width := 1.6, height := 4.0) -> PS1Gothic:
 			prism(base + Vector3(sx * w * 0.36, 0.8, sz * w * 0.36), w * 0.08, ch, 6, false, false)
 	box(base + Vector3.UP * (0.8 + ch + 0.15), Vector3(w * 1.05, 0.3, w * 1.05), 0.0, true, false)
 	spire(base + Vector3.UP * (0.8 + ch + 0.3), w * 0.62, height - ch - 1.1, 4, PI / 4.0)
+	return self
+
+## A hanging iron chain from `a` to `b`: links of `link` m, every other one turned 90 degrees,
+## sagging `sag` m in the middle. No collision. Surface: the current one (iron).
+func chain(a: Vector3, b: Vector3, sag := 0.0, link := 0.2, thick := 0.035) -> PS1Gothic:
+	var n := maxi(int(ceil((a.distance_to(b) + sag) / (link * 0.72))), 2)
+	var at := func(t: float) -> Vector3: return a.lerp(b, t) + Vector3(0, -sag * 4.0 * t * (1.0 - t), 0)
+	var old := xform
+	for i in n:
+		var p0: Vector3 = at.call(float(i) / n)
+		var p1: Vector3 = at.call(float(i + 1) / n)
+		var d := (p1 - p0).normalized()
+		var side := d.cross(Vector3.FORWARD if absf(d.z) < 0.9 else Vector3.RIGHT).normalized()
+		var basis := Basis(side, d, side.cross(d))
+		if i % 2 == 1:
+			basis = basis * Basis(Vector3.UP, PI / 2.0)
+		xform = old * Transform3D(basis, (p0 + p1) * 0.5)
+		# a flat link: two long sides and the two ends
+		for s: float in [-1.0, 1.0]:
+			box(Vector3(s * thick * 1.3, 0, 0), Vector3(thick, link, thick), 0.0, true, false)
+			box(Vector3(0, s * (link - thick) * 0.5, 0), Vector3(thick * 3.6, thick, thick), 0.0, true, false)
+	xform = old
+	return self
+
+## A weathered headstone whose names were scraped off: a slab with a round, pointed or broken
+## head (`variant` 0..2) on a low plinth, facing +Z, leaning `lean` radians. The front plate
+## goes on surface "epitaph" (give it PS1Textures.epitaph()); the stone on the current surface.
+## Collides unless `props_collide` is false.
+func headstone(base: Vector3, width := 0.62, height := 1.0, rot_y := 0.0, lean := 0.0, variant := 0) -> PS1Gothic:
+	var old := xform
+	var stone := _cur
+	xform = old * Transform3D(Basis(Vector3.UP, rot_y), base)
+	box(Vector3(0, 0.07, 0), Vector3(width * 1.3, 0.14, 0.34), 0.0, false, false)
+	xform = xform * Transform3D(Basis(Vector3.FORWARD, lean), Vector3(0, 0.08, 0))
+	var w := width * 0.5
+	var t := 0.075
+	var outline := PackedVector2Array([Vector2(-w, 0)])
+	match variant % 3:
+		0:   # round head
+			for i in 7:
+				var a := PI - PI * i / 6.0
+				outline.append(Vector2(cos(a) * w, height - w + sin(a) * w))
+		1:   # pointed
+			outline.append_array(PackedVector2Array([Vector2(-w, height * 0.74), Vector2(-w * 0.55, height * 0.9), Vector2(0, height),
+				Vector2(w * 0.55, height * 0.9), Vector2(w, height * 0.74)]))
+		_:   # broken
+			outline.append_array(PackedVector2Array([Vector2(-w, height * 0.66), Vector2(-w * 0.45, height * 0.88), Vector2(-w * 0.1, height * 0.64),
+				Vector2(w * 0.35, height * 0.74), Vector2(w, height * 0.52)]))
+	outline.append(Vector2(w, 0))
+	var mid := Vector2(0, height * 0.35)
+	for i in outline.size() - 1:
+		var a := outline[i]
+		var b := outline[i + 1]
+		var inside := Vector3(mid.x, mid.y, 0)
+		tri_away(inside + Vector3(0, 0, -1), Vector3(mid.x, mid.y, t), Vector3(a.x, a.y, t), Vector3(b.x, b.y, t))
+		tri_away(inside + Vector3(0, 0, 1), Vector3(mid.x, mid.y, -t), Vector3(a.x, a.y, -t), Vector3(b.x, b.y, -t))
+		quad_away(inside, Vector3(a.x, a.y, t), Vector3(b.x, b.y, t), Vector3(b.x, b.y, -t), Vector3(a.x, a.y, -t))
+	_cur = "epitaph"
+	var st := _tool()
+	var top := height * (0.72 if variant % 3 != 2 else 0.54)
+	var front := t + 0.006
+	var n := (xform.basis * Vector3(0, 0, 1)).normalized()
+	var corners := [[Vector3(-w * 0.82, top * 0.2, front), Vector2(0, 1)], [Vector3(-w * 0.82, top, front), Vector2(0, 0)],
+		[Vector3(w * 0.82, top, front), Vector2(1, 0)], [Vector3(w * 0.82, top * 0.2, front), Vector2(1, 1)]]
+	for i: int in [0, 1, 2, 0, 2, 3]:   # clockwise seen from the front
+		st.set_normal(n)
+		st.set_uv(corners[i][1])
+		st.add_vertex(xform * (corners[i][0] as Vector3))
+	_cur = stone
+	if props_collide:
+		_solid(Vector3(0, height * 0.5, 0), Vector3(width, height, 0.2))
+	xform = old
 	return self
 
 # ------------------------------------------------------------------ output
