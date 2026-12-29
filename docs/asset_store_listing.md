@@ -3,12 +3,12 @@
 ## Asset Name
 PS1 Maker
 
-## Asset Summary (≈430 / 500)
-Make PlayStation 1-style 3D games in Godot 4. Authentic PS1 rendering (vertex jitter, affine textures, 15-bit dithered color, baked vertex lighting, CRT/composite) plus the tools to build a whole game: an RPG Maker-style grid level painter, procedural dungeons, visual events with drops, PS1 particles and audio, a loading screen, settings and pause menus, and CSV translations. Born from — and tested in — a real souls-like.
+## Asset Summary (391 / 500)
+Make PlayStation 1-style 3D games in Godot 4. Authentic PS1 rendering (vertex jitter, affine textures, 15-bit dithering, baked vertex lighting, CRT) plus the tools to build a whole game: a grid level painter, procedural dungeons, visual events, vaulted crypts, painted vistas, dark water, creatures, navigation, inventory, menus and translations. Born from, and tested in, a real souls-like.
 
 ## Detailed Description (Markdown)
 
-**PS1 Maker** is a drop-in toolkit for making PlayStation 1-style 3D games in Godot 4 (tested on 4.7). It started as the engine side of a souls-like I'm building, and every feature exists because the game needed it — so it's made to ship games, not just to look retro.
+**PS1 Maker** is a drop-in toolkit for making PlayStation 1-style 3D games in Godot 4 (tested on 4.5, 4.6 and 4.7). It started as the engine side of a souls-like I'm building, and every feature exists because the game needed it — so it's made to ship games, not just to look retro.
 
 ### The PS1 look
 - **Vertex jitter**, **affine texture warping**, per-vertex (Gouraud) lighting, nearest filtering
@@ -27,6 +27,18 @@ Make PlayStation 1-style 3D games in Godot 4. Authentic PS1 rendering (vertex ji
 - **"On defeated" events**: one click on an enemy creates an event that runs when it dies — drop items (with chance and spread), show a message, set a variable, open a door… anything you can put in an event.
 - **PS1 particles** (11 presets: embers, dust, blood, mist, souls…) and **PS1 audio** (SPU-like buses, pitch-varied one-shots, music crossfades).
 - **Loading screen**: threaded scene loading with a PS1 "NOW LOADING" screen that waits for bakes.
+
+### Dark fantasy environments
+- **Vaulted crypts from a grid plan**: rib and barrel vaults, burial niches, effigies, roots, bones, rubble and stains
+- **Gothic architecture**: walls, ramparts, stairs, towers, libraries, throne rooms, sluice gates
+- **Painted vistas**: colossal cathedrals, mountains, seas of mist, torn skies and lightning, or your own panoramas
+- **Dark water** with broken reflections, waterfalls, light shafts, ground mist, torn banners and hoards of lost things
+- **Rim light** that keeps dark characters readable on dark backgrounds
+
+### Characters & combat helpers
+- Procedural creatures and bipeds, **cloth capes**, planted feet, blade trails, shockwaves and projectiles
+- Runtime **navigation**, smooth step climbing, inventory and its menu, camera flights
+- **Region checker** that finds softlocks and unreachable areas, and an audit for walls you can walk through
 
 ### Ready-made game menus
 - **Settings screen** with tabs for video, audio, controls and language: window, resolution, FPS, every PS1 effect, volumes, mouse/stick sensitivity, invert Y and **key + gamepad rebinding**. Saved automatically. Add your own options in one line.
@@ -60,12 +72,13 @@ https://github.com/ludoviciphilip/ps1-godot/blob/main/README.md
 The code and documentation were written with an AI coding assistant (Claude) under my direction. I decide the features — each one comes from a real need in my own game — and every feature is checked by the toolkit's automated tests and used in that game. No AI-generated images, models or audio are included: the textures, icon and starter pieces are generated procedurally by the toolkit's own code.
 
 ## Media (suggested order)
-1. docs/demo.png — overall look
-2. docs/painter.png — level painter
-3. docs/procgen.png — procedural levels
-4. docs/events.png — event editor
-5. docs/on_defeated.png — drops / on defeated
-6. docs/baked.png — baked lighting
-7. docs/crt.png — CRT
-8. docs/settings.png — settings menu
-9. docs/particles.png — particles
+1. Courtyard: made with PS1 Maker
+2. Painted vistas
+3. Dark water and light shafts
+4. Hoards and boss reveals
+5. Vaulted crypts
+6. Level painter
+7. Procedural levels
+8. Event editor
+9. Settings menu
+10. CRT and composite video

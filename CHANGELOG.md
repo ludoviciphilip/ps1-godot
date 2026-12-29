@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.18.0
+The environment art release: 18 new classes for vaulted crypts, painted vistas, water works,
+treasure hoards and light, plus rim light for dark characters. Tested on Godot 4.5, 4.6 and 4.7.
+
 - PS1BakedLevel: lights in the `BAKE_ONLY` group are freed once every baked level is done; baking
   skips lights freed meanwhile.
 - PS1Water `set_wake()` (rings around something swimming under the surface), grate-shaped pools

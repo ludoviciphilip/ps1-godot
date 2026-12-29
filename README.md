@@ -8,6 +8,14 @@
 
 **[Features](#the-ps1-look)** · **[Install](#install)** · **[Usage](#usage)** · **[Demo](#demo)**
 
+| | |
+|---|---|
+| ![courtyard](https://raw.githubusercontent.com/ludoviciphilip/ps1-godot/main/docs/showcase_courtyard.png) | ![painted vista](https://raw.githubusercontent.com/ludoviciphilip/ps1-godot/main/docs/showcase_vista.png) |
+| ![dark water and light shafts](https://raw.githubusercontent.com/ludoviciphilip/ps1-godot/main/docs/showcase_water.png) | ![hoard and boss reveal](https://raw.githubusercontent.com/ludoviciphilip/ps1-godot/main/docs/showcase_hoard.png) |
+
+*Real frames from Pulvis, the souls-like PS1 Maker is built alongside. The environments use the toolkit's own pieces;
+the characters belong to the game and are not included.*
+
 ## Why
 
 Requires **Godot 4.5 or newer** (tested on 4.5, 4.6 and 4.7). Godot's renderer is built for modern lighting, so getting an authentic PS1 / PSX look — wobbly
@@ -1026,6 +1034,18 @@ pre-1.0 days, so older projects keep working.)
 - [x] Auto walls / ceilings: paint floors, walls follow
 - [x] Asset Library package
 - [x] Particles, audio, RPG Maker-style events
+- [x] Procedural levels, loading screen, settings and pause menus, translations
+- [x] Navigation, step climbing, inventory, projectiles, blade trails, foot lock
+- [x] Procedural creatures and bipeds, cloth capes
+- [x] Region checker (softlocks, unreachable areas) and collision audit
+- [x] Gothic architecture, interiors, vaulted crypts from a grid plan
+- [x] Painted vistas, dark water, light shafts, hoards, rim light
+
+Next, as the game needs them:
+
+- [ ] Parry and riposte
+- [ ] Weapon types with their own rhythm (light / heavy)
+- [ ] Basic spells
 
 ## Alternatives
 
