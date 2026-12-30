@@ -38,6 +38,7 @@ func _ready() -> void:
 	await _test_event_freed()
 	_test_sequence()
 	_test_inventory()
+	await _test_parry()
 	_test_fx()
 	_test_shield()
 	_test_navigation()
@@ -2289,3 +2290,50 @@ func _test_hoard() -> void:
 	small.candle_rate = 0.0
 	small.hoard(Vector3.ZERO, 10.0, 6.0, 3.0, 5)
 	check(dark_wicks.is_empty() and _tris(big) < _tris(small), "hoard: item_scale means fewer, bigger things; candle_rate 0 = no candles")
+
+func _test_parry() -> void:
+	print("PS1Parry")
+	var me := Node3D.new()
+	var foe := Node3D.new()
+	add_child(me)
+	add_child(foe)
+	foe.add_to_group("parry_foes")
+	foe.global_position = Vector3(0, 0, -1.5)   # in front: characters face -Z
+	foe.rotation.y = PI                         # looking at me
+	var p := PS1Parry.new()
+	check(not p.is_busy() and not p.catches(me, foe), "parry: idle catches nothing")
+	p.begin()
+	check(not p.catches(me, foe), "parry: startup is not active yet")
+	p.tick(0.1)
+	check(p.catches(me, foe), "parry: the window catches a frontal hit")
+	foe.global_position = Vector3(0, 0, 1.5)
+	check(not p.catches(me, foe), "parry: a hit from behind is not caught")
+	foe.global_position = Vector3(0, 0, -1.5)
+	p.tick(0.2)
+	check(p.is_busy() and not p.catches(me, foe), "parry: a late parry is only recovery")
+	check(p.tick(0.5) and not p.is_busy(), "parry: tick tells when the move ends")
+	var hits := [0]
+	p.parried.connect(func(): hits[0] += 1)
+	p.begin()
+	p.tick(0.1)
+	p.succeed()
+	check(hits[0] == 1 and not p.is_busy(), "parry: succeed emits and frees the defender")
+	check(PS1Parry.find_open(me, "parry_foes") == null, "riposte: nobody is open")
+	PS1Parry.open(foe, 0.1)
+	check(PS1Parry.find_open(me, "parry_foes") == foe, "riposte: finds the open enemy in front")
+	check(PS1Parry.find_open(me, "parry_foes", 1.0) == null, "riposte: out of reach")
+	me.rotation.y = PI
+	check(PS1Parry.find_open(me, "parry_foes") == null, "riposte: has to face it")
+	me.rotation.y = 0.0
+	check(PS1Parry.consume(foe) and not PS1Parry.consume(foe), "riposte: an opening is used once")
+	PS1Parry.open(foe, 0.05)
+	for i in 8:
+		await get_tree().physics_frame
+	check(not PS1Parry.is_open(foe), "riposte: the opening expires")
+	check(not PS1Parry.is_behind(me, foe), "backstab: not from the front")
+	foe.rotation.y = 0.0
+	check(PS1Parry.is_behind(me, foe), "backstab: from behind")
+	foe.global_position = Vector3(0, 0, -3.0)
+	check(not PS1Parry.is_behind(me, foe), "backstab: too far")
+	me.free()
+	foe.free()

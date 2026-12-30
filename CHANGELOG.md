@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- PS1Parry: parry window, exposed enemies, riposte and backstab checks, independent of your
+  character and hitbox code.
+
 ## 1.18.0
 The environment art release: 18 new classes for vaulted crypts, painted vistas, water works,
 treasure hoards and light, plus rim light for dark characters. Tested on Godot 4.5, 4.6 and 4.7.

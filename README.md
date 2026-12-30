@@ -768,6 +768,23 @@ around a mesh — set `level` 0..1 for a charging weapon (glow → sparks → li
 surroundings with `light_energy`). Both are additive, 5-bit and dithered like the rest.
 `PS1Gothic.heater_shield()` builds a small heater shield (surfaces `wood`, `rim`, `boss`).
 
+**Parry, riposte, backstab.** `PS1Parry` holds the rules and leaves animation and damage to your game:
+
+```gdscript
+var parry := PS1Parry.new()          # startup / active / recovery (s) and arc (degrees) are tunable
+parry.begin()                        # button pressed
+parry.tick(delta)                    # every physics frame
+if parry.catches(self, enemy):       # inside your "I was hit" function
+    parry.succeed()
+    PS1Parry.open(enemy, 1.8)        # exposed for a while
+# attack pressed:
+var victim := PS1Parry.find_open(self, "enemies", 2.2)
+if victim and PS1Parry.consume(victim):
+    critical_hit(victim)
+elif PS1Parry.is_behind(self, some_enemy):
+    backstab(some_enemy)
+```
+
 ## Mist, shockwaves and footwork
 
 ```gdscript
@@ -1043,7 +1060,7 @@ pre-1.0 days, so older projects keep working.)
 
 Next, as the game needs them:
 
-- [ ] Parry and riposte
+- [x] Parry, riposte and backstab rules
 - [ ] Weapon types with their own rhythm (light / heavy)
 - [ ] Basic spells
 
