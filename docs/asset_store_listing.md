@@ -69,7 +69,7 @@ https://github.com/ludoviciphilip/ps1-godot
 https://github.com/ludoviciphilip/ps1-godot/blob/main/README.md
 
 ## AI Usage Explanation
-The code and documentation were written with an AI coding assistant (Claude) under my direction. I decide the features — each one comes from a real need in my own game — and every feature is checked by the toolkit's automated tests and used in that game. No AI-generated images, models or audio are included: the textures, icon and starter pieces are generated procedurally by the toolkit's own code.
+Code and docs were written with an AI coding assistant (Claude) under my direction and checked by automated tests. The addon includes no AI-generated images, models or audio: textures and pieces are procedural. Screenshots show my own game.
 
 ## Media (suggested order)
 1. Courtyard: made with PS1 Maker
