@@ -42,6 +42,7 @@ func _ready() -> void:
 	_test_stance()
 	_test_arms()
 	_test_blade_lift()
+	await _test_cmd_item()
 	_test_fx()
 	_test_shield()
 	_test_navigation()
@@ -2404,3 +2405,24 @@ func _test_blade_lift() -> void:
 	check(absf(a.angle_to(b)) < 0.01, "blade lift: keeps the direction of the blade seen from above")
 	check(PS1BladeLift.apply(sk, 1, tip, -5.0) == 0.0, "blade lift: does nothing when the tip is clear")
 	sk.free()
+
+func _test_cmd_item() -> void:
+	print("PS1CmdItem")
+	var old := PS1Inventory.main
+	var inv := PS1Inventory.new()
+	inv.register(PS1Item.make("t_blade", "Blade", PS1Item.Kind.WEAPON))
+	inv.register(PS1Item.make("t_herb", "Herb", PS1Item.Kind.CONSUMABLE))
+	PS1Inventory.main = inv
+	var give := PS1CmdItem.new()
+	give.item_id = "t_blade"
+	give.equip = true
+	await give.run(null)
+	check(inv.has("t_blade") and inv.is_equipped("t_blade"), "item command: gives and equips")
+	var herbs := PS1CmdItem.new()
+	herbs.item_id = "t_herb"
+	herbs.amount = 3
+	await herbs.run(null)
+	herbs.amount = -2
+	await herbs.run(null)
+	check(inv.count("t_herb") == 1, "item command: negative amounts take away")
+	PS1Inventory.main = old

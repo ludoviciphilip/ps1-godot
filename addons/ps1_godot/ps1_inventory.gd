@@ -16,6 +16,9 @@ signal changed
 signal equipped(slot: String, item: PS1Item)
 signal unequipped(slot: String, item: PS1Item)
 
+## The player's inventory, for code and events that have no reference to it (PS1CmdItem).
+static var main: PS1Inventory
+
 var items := {}       # id -> PS1Item (the database)
 var counts := {}      # id -> int
 var equipment := {}   # slot -> id

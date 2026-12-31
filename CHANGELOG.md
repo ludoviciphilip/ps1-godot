@@ -5,6 +5,7 @@
   character and hitbox code.
 - PS1Stance: a meter that adds up over an exchange and breaks, so heavy weapons can open an enemy.
 - PS1BladeLift: keeps the tip of a long weapon off the floor over clips made for a shorter one.
+- PS1CmdItem (event command) and `PS1Inventory.main`: give, take and equip items from events.
 - PS1Arms: low-poly greatsword and dagger in metres, and `hold()` to put them in a hand of any scale.
 
 ## 1.18.0
