@@ -46,6 +46,7 @@ func _ready() -> void:
 	_test_spellbook()
 	_test_equipment_mods()
 	_test_loot()
+	_test_biped_freeze()
 	await _test_npc()
 	await _test_credits()
 	await _test_choice_guard()
@@ -2190,6 +2191,16 @@ func _test_grave_markers() -> void:
 	c.keeper(Vector3.ZERO, 3.0, "hands")
 	var k := c.build({"default": null, "hands": null}, true)
 	check(k.find_children("*", "CollisionShape3D", true, false).size() == 1, "keeper: one collider")
+	var gi := PS1Crypt.new()
+	gi.surface("a").enthroned_giant(Vector3.ZERO, 12.0, "gold")
+	var gn := gi.build({a = PS1.material(null, Color.WHITE), gold = PS1.material(null, Color.YELLOW)})
+	var ga := AABB()
+	for mi: MeshInstance3D in gn.find_children("*", "MeshInstance3D", true, false):
+		ga = ga.merge(mi.mesh.get_aabb())
+	check(ga.position.y > -0.01 and ga.end.y > 12.0 and ga.end.y < 13.2 and ga.size.x < 6.6 and ga.end.z < 4.4,
+		"enthroned_giant: height plus crown, stays in its footprint (%s)" % ga.size)
+	check(gn.find_children("*", "CollisionShape3D", true, false).size() == 1, "enthroned_giant: one collider")
+	gn.free()
 	k.free()
 
 func _test_vista_depth() -> void:
@@ -2604,3 +2615,28 @@ func _test_choice_guard() -> void:
 	Input.action_release("ui_accept")
 	check(got[0] == 0 and not d.is_open(), "choice: and accepted a moment later")
 	d.free()
+
+func _test_biped_freeze() -> void:
+	print("PS1Biped freeze")
+	var b := PS1Biped.ghoul()
+	add_child(b)
+	b.animation_player().play(&"idle")
+	b.animation_player().seek(0.5, true)
+	var hand := b.part("HandR").global_position
+	var tris := 0
+	for mi: MeshInstance3D in b.get_node("Rig").find_children("*", "MeshInstance3D", true, false):
+		if mi.visible and mi.mesh:
+			for s in mi.mesh.get_surface_count():
+				var ar := mi.mesh.surface_get_arrays(s)
+				tris += (ar[Mesh.ARRAY_INDEX].size() if ar[Mesh.ARRAY_INDEX] else ar[Mesh.ARRAY_VERTEX].size()) / 3
+	var st := b.freeze()
+	var got := 0
+	var near := 99.0
+	for s in st.mesh.get_surface_count():
+		var ar := st.mesh.surface_get_arrays(s)
+		got += (ar[Mesh.ARRAY_INDEX].size() if ar[Mesh.ARRAY_INDEX] else ar[Mesh.ARRAY_VERTEX].size()) / 3
+		for v: Vector3 in ar[Mesh.ARRAY_VERTEX]:
+			near = minf(near, (st.global_transform * v).distance_to(hand))
+	check(got == tris and near < 0.12, "freeze: every triangle, in the pose it had (%d, %.2f m)" % [got, near])
+	check(st.mesh.get_surface_count() <= 7 and not b.has_node("AnimationPlayer") and b.freeze() == st, "freeze: %d surfaces, nothing left to animate" % st.mesh.get_surface_count())
+	b.free()

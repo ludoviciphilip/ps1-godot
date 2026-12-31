@@ -678,6 +678,64 @@ func keeper(base: Vector3, height := 3.0, hands := "") -> PS1Crypt:
 	xform = old
 	return self
 
+## A colossal faceless ruler seated on a block throne, facing +Z with its back at base.z: the
+## landmark behind an altar or a real throne. `height` runs from the feet to the top of the head;
+## it is about 0.52 x height wide and 0.31 x height deep. Current surface: the stone (the whole
+## front is one projected picture, made for PS1Textures.robe_stone()). `crown` names the surface
+## of a crown ("" = bare head). Collides as one box.
+func enthroned_giant(base: Vector3, height := 10.0, crown := "") -> PS1Crypt:
+	var old := xform
+	var stone := _cur
+	xform = xform * Transform3D(Basis(), base)
+	var k := height / 10.0
+	var frame := xform.affine_inverse()
+	_uv_fn = func(p: Vector3, _n: Vector3) -> Vector2:
+		var q := frame * p
+		return Vector2(clampf(q.x / (5.6 * k) + 0.5, 0.01, 0.99), clampf(1.0 - q.y / (10.0 * k), 0.01, 0.99))
+	# the seat: a tall back and two arm blocks
+	box(Vector3(0, 3.4, 0.35) * k, Vector3(5.0, 6.8, 0.7) * k, 0.0, false, false)
+	for s: float in [-1.0, 1.0]:
+		box(Vector3(s * 2.25, 2.35, 1.5) * k, Vector3(0.75, 4.7, 2.6) * k, 0.0, false, false)
+		box(Vector3(s * 2.25, 4.8, 1.55) * k, Vector3(0.95, 0.3, 2.9) * k, 0.0, true, false)
+	# robe, lap, torso and mantle: rings of folds (y, half width, depth, how deep the folds are)
+	var prof := [[0.0, 1.8, 3.05, 0.22], [0.5, 1.72, 2.95, 0.2], [3.9, 1.62, 2.75, 0.12], [4.45, 1.6, 2.6, 0.03],
+		[4.85, 1.45, 1.75, 0.0], [5.5, 1.2, 1.5, 0.04], [6.9, 1.42, 1.55, 0.03], [7.35, 2.0, 1.45, 0.0],
+		[7.85, 1.75, 1.25, 0.0], [8.2, 0.62, 1.05, 0.0]]
+	var rings := []
+	for p: Array in prof:
+		var ring := []
+		for i in 9:
+			var u := -1.0 + i * 0.25
+			var out: float = p[2] * sqrt(1.0 - 0.82 * u * u) - (p[3] * p[2] if i % 2 == 1 else 0.0)
+			ring.append(Vector3(u * p[1], p[0], maxf(out, 0.4)) * k)
+		rings.append(ring)
+	for i in rings.size() - 1:
+		var axis := Vector3(0, (prof[i][0] + prof[i + 1][0]) * 0.5 - 0.2, 0.1) * k
+		for s in 8:
+			quad_away(axis, rings[i][s], rings[i][s + 1], rings[i + 1][s + 1], rings[i + 1][s])
+	# arms resting on the arm blocks
+	for s: float in [-1.0, 1.0]:
+		limb(Vector3(s * 1.8, 7.45, 0.8) * k, Vector3(s * 2.2, 5.4, 1.0) * k, 0.52 * k, 0.42 * k, 6)
+		limb(Vector3(s * 2.2, 5.45, 0.8) * k, Vector3(s * 2.25, 5.2, 2.5) * k, 0.42 * k, 0.3 * k, 6)
+		box(Vector3(s * 2.25, 5.1, 2.75) * k, Vector3(0.6, 0.32, 0.6) * k, 0.0, true, false)
+	# feet under the hem
+	for s: float in [-1.0, 1.0]:
+		box(Vector3(s * 0.75, 0.2, 3.05) * k, Vector3(0.75, 0.4, 0.7) * k, 0.0, false, false)
+	# a smooth egg of a head on a thick neck: nothing on the face
+	lathe(Vector3(0, 7.9, 0.75) * k, PackedVector2Array([Vector2(0.5, 0.0) * k, Vector2(0.4, 0.45) * k, Vector2(0.56, 0.75) * k,
+		Vector2(0.68, 1.25) * k, Vector2(0.6, 1.75) * k, Vector2(0.0, 2.1) * k]), 10)
+	_uv_fn = Callable()
+	if crown != "":
+		_cur = crown
+		lathe(Vector3(0, 9.4, 0.75) * k, PackedVector2Array([Vector2(0.68, 0.0) * k, Vector2(0.74, 0.42) * k]), 12, true)
+		for i in 10:
+			var a := TAU * i / 10.0
+			spire(Vector3(sin(a) * 0.7, 9.78, 0.75 + cos(a) * 0.7) * k, 0.13 * k, (0.62 if i % 2 == 0 else 0.36) * k, 4)
+	_cur = stone
+	_col(Vector3(0, 4.0, 1.5) * k, Vector3(5.2, 8.0, 3.0) * k)
+	xform = old
+	return self
+
 ## A standing tomb lid with a faceless effigy, leaning on a wall: its back at base.z, facing +Z.
 ## `variant` 0..2 (see faceless_figure), `state` "whole", "cracked" (a broken corner, fissures,
 ## rubble) or "fallen" (the stump stays, the rest lies along the wall). Collides as one box

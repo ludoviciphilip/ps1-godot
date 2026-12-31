@@ -605,6 +605,46 @@ func _bake() -> void:
 	ap.add_animation_library("", lib)
 	ap.play("idle")
 
+## Turns the character into a statue of its current pose: one mesh, one surface per material, no
+## skeleton or animations (a crowd of these costs a few draw calls each instead of dozens).
+## Works with PS1Crumble and PS1.flash. Returns the mesh. There is no way back.
+func freeze() -> MeshInstance3D:
+	var rig := get_node_or_null("Rig") as Node3D
+	if rig == null:
+		return get_node_or_null("Statue") as MeshInstance3D
+	var by_material := {}
+	for mi: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or not mi.visible:
+			continue
+		var t := Transform3D.IDENTITY
+		var n: Node3D = mi
+		while n != self:
+			t = n.transform * t
+			n = n.get_parent() as Node3D
+		for s in mi.mesh.get_surface_count():
+			var m := mi.material_override if mi.material_override else mi.get_active_material(s)
+			if not by_material.has(m):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				by_material[m] = st
+			(by_material[m] as SurfaceTool).append_from(mi.mesh, s, t)
+	var mesh := ArrayMesh.new()
+	for m: Material in by_material:
+		(by_material[m] as SurfaceTool).commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, m)
+	for n in [rig, animation_player()]:
+		if n:
+			remove_child(n)
+			n.queue_free()
+	_joints.clear()
+	_string = null
+	set_process(false)
+	var out := MeshInstance3D.new()
+	out.name = "Statue"
+	out.mesh = mesh
+	add_child(out)
+	return out
+
 ## Head, hands (for hitboxes / lock-on).
 func part(n: String) -> Node3D:
 	return _joints.get(n)

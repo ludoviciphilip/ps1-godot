@@ -12,6 +12,8 @@
 - PS1Loot: drop tables by chance.
 - PS1NPC: a character that turns to the player, with lines that follow the story.
 - PS1DialogBox: choices ignore the buttons for `choice_guard` seconds after opening.
+- PS1Crypt.enthroned_giant(): a colossal faceless ruler on a block throne, with an optional crown.
+- PS1Biped.freeze(): turns a posed character into a one-mesh statue (cheap crowds).
 - PS1Credits: scrolling credits, speed up or skip.
 - PS1Arms: low-poly greatsword and dagger in metres, and `hold()` to put them in a hand of any scale.
 
