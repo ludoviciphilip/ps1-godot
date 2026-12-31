@@ -44,6 +44,8 @@ func _ready() -> void:
 	_test_blade_lift()
 	await _test_cmd_item()
 	_test_spellbook()
+	_test_equipment_mods()
+	_test_loot()
 	await _test_homing()
 	_test_fx()
 	_test_shield()
@@ -2487,3 +2489,42 @@ func _test_homing() -> void:
 			p.free()
 	check(closest[0] > 1.5 and closest[1] < 0.4, "homing: bends to the target (%.2f m, %.2f m without)" % [closest[1], closest[0]])
 	foe.free()
+
+func _test_equipment_mods() -> void:
+	print("PS1Inventory modifiers")
+	var inv := PS1Inventory.new()
+	inv.slot_counts = {"ring": 2}
+	for i in 3:
+		inv.register(PS1Item.make("r%d" % i, "R", PS1Item.Kind.RING, {stats = {regen = 1.5, hp = 10.0}}))
+		inv.add("r%d" % i)
+	inv.register(PS1Item.make("mail", "Mail", PS1Item.Kind.ARMOR, {stats = {regen = 0.5}}))
+	inv.add("mail")
+	check(inv.multiplier("regen") == 1.0 and inv.bonus("hp") == 0.0, "mods: neutral with nothing equipped")
+	inv.equip("r0")
+	inv.equip("r1")
+	check(inv.is_equipped("r0") and inv.is_equipped("r1") and inv.slot_of("r1") == "ring2", "mods: two rings at once")
+	inv.equip("mail")
+	check(is_equal_approx(inv.multiplier("regen"), 1.125) and inv.bonus("hp") == 20.0, "mods: multiply and add over all slots")
+	inv.equip("r2")
+	check(not inv.is_equipped("r0") and inv.is_equipped("r1") and inv.is_equipped("r2"), "mods: a third ring replaces the first")
+	inv.equip("r1")
+	check(inv.slot_of("r1") == "ring2" and inv.equipment.size() == 3, "mods: equipping twice changes nothing")
+	var copy := PS1Inventory.new()
+	copy.items = inv.items
+	copy.from_dict(JSON.parse_string(JSON.stringify(inv.to_dict())))
+	check(copy.slot_of("r1") == "ring2", "mods: extra slots survive a save")
+
+func _test_loot() -> void:
+	print("PS1Loot")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	check(PS1Loot.roll({"a": 1.0, "b": 0.0}, 1.0, rng) == {"a": 1}, "loot: always and never")
+	var hits := 0
+	var amounts := {}
+	for i in 2000:
+		var r := PS1Loot.roll({"x": {chance = 0.25, min = 2, max = 3}}, 1.0, rng)
+		if r.has("x"):
+			hits += 1
+			amounts[r.x] = true
+	check(absf(hits / 2000.0 - 0.25) < 0.04 and amounts.keys().size() == 2, "loot: chance and amounts (%.3f)" % (hits / 2000.0))
+	check(PS1Loot.roll({"x": 0.5}, 2.0, rng).has("x"), "loot: luck multiplies the chance")

@@ -138,7 +138,7 @@ func activate() -> void:
 		if inventory.is_equipped(it.id):
 			if it.slot in required_slots:
 				return
-			inventory.unequip(it.slot)
+			inventory.unequip(inventory.slot_of(it.id))
 		else:
 			inventory.equip(it.id)
 		if not PS1Audio.streams(ok_sound).is_empty():

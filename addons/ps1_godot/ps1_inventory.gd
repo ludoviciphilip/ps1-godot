@@ -22,6 +22,8 @@ static var main: PS1Inventory
 var items := {}       # id -> PS1Item (the database)
 var counts := {}      # id -> int
 var equipment := {}   # slot -> id
+## Slots that hold more than one item, e.g. {"ring": 2}: the extra ones are "ring2", "ring3"...
+var slot_counts := {}
 
 func register(item: PS1Item) -> PS1Item:
 	items[item.id] = item
@@ -65,12 +67,19 @@ func equip(id: String) -> bool:
 	var it := item(id)
 	if it == null or it.slot == "" or not has(id):
 		return false
-	if equipment.get(it.slot, "") == id:
+	if is_equipped(id):
 		return true
-	if equipment.has(it.slot):
-		unequip(it.slot)
-	equipment[it.slot] = id
-	equipped.emit(it.slot, it)
+	var slot := it.slot
+	var total := int(slot_counts.get(it.slot, 1))
+	for i in total:   # the first free one; all taken = replaces the first
+		var s := it.slot if i == 0 else it.slot + str(i + 1)
+		if not equipment.has(s):
+			slot = s
+			break
+	if equipment.has(slot):
+		unequip(slot)
+	equipment[slot] = id
+	equipped.emit(slot, it)
 	changed.emit()
 	return true
 
@@ -84,6 +93,31 @@ func unequip(slot: String) -> void:
 
 func equipped_item(slot: String) -> PS1Item:
 	return item(equipment.get(slot, ""))
+
+## Slot where `id` is equipped, or "".
+func slot_of(id: String) -> String:
+	for s in equipment:
+		if equipment[s] == id:
+			return s
+	return ""
+
+## Product of `key` over everything equipped (1.0 when nobody has it): multipliers.
+func multiplier(key: String) -> float:
+	var v := 1.0
+	for s in equipment:
+		var it := item(equipment[s])
+		if it:
+			v *= float(it.stats.get(key, 1.0))
+	return v
+
+## Sum of `key` over everything equipped: flat bonuses.
+func bonus(key: String) -> float:
+	var v := 0.0
+	for s in equipment:
+		var it := item(equipment[s])
+		if it:
+			v += float(it.stats.get(key, 0.0))
+	return v
 
 func is_equipped(id: String) -> bool:
 	return equipment.values().has(id)
