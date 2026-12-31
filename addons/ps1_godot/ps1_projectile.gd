@@ -20,6 +20,12 @@ signal finished
 ## Seconds it stays stuck where it hit (0 = disappears at once).
 @export var stick_time := 5.0
 
+## Homing: steers toward `target` (+ `target_offset`) by up to `turn_rate` radians per second.
+## It gives up once it has flown past, so a good dodge still works.
+var target: Node3D
+var target_offset := Vector3(0, 1.1, 0)
+@export var turn_rate := 0.0
+
 var velocity := Vector3.ZERO
 var exclude: Array[RID] = []
 var flying := false
@@ -50,6 +56,38 @@ static func arrow(length := 0.8, shaft := Color(0.45, 0.33, 0.2), fletch := Colo
 		mi.set_surface_override_material(i, mats[g.surface_names[i]])
 	mi.set_meta("ps1_no_bake", true)
 	p.add_child(mi)
+	return p
+
+## A glowing magic bolt: a faceted shard with a stepped trail and a small light.
+static func bolt(color := Color(0.55, 0.75, 1.0), size := 0.16) -> PS1Projectile:
+	var p := PS1Projectile.new()
+	p.name = "Bolt"
+	p.gravity = 0.0
+	p.stick_time = 0.0
+	p.speed = 15.0
+	p.lifetime = 2.5
+	var g := PS1Gothic.new()
+	g.surface("glow")
+	g.limb(Vector3.ZERO, Vector3(0, 0, -size * 1.6), size * 0.55, 0.004, 4)
+	g.limb(Vector3.ZERO, Vector3(0, 0, size * 2.6), size * 0.55, 0.004, 4)
+	var mi := MeshInstance3D.new()
+	mi.mesh = g.mesh()
+	mi.set_surface_override_material(0, PS1.material(null, color.lightened(0.45), Vector2.ONE, color, 1.6, true))
+	mi.set_meta("ps1_no_bake", true)
+	p.add_child(mi)
+	var trail := PS1Particles.preset("soul")
+	trail.rate = 45.0
+	trail.amount = 48
+	trail.lifetime = 0.55
+	trail.shape_radius = 0.05
+	trail.colors = PS1Particles._grad([color.lightened(0.5), color, Color(color.r * 0.3, color.g * 0.3, color.b * 0.5, 0.0)])
+	p.add_child(trail)
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = 1.6
+	light.omni_range = 4.0
+	light.set_meta("ps1_no_bake", true)
+	p.add_child(light)
 	return p
 
 ## Velocity that reaches `to` from `from` at `speed_` with this gravity (low arc); straight line
@@ -91,6 +129,14 @@ func _physics_process(dt: float) -> void:
 		stop(false)
 		return
 	velocity += Vector3.DOWN * gravity * dt
+	if turn_rate > 0.0 and is_instance_valid(target) and target.is_inside_tree():
+		var want := target.global_position + target_offset - global_position
+		if want.length() > 0.05:
+			var angle := velocity.angle_to(want)
+			if angle > PI * 0.6:
+				target = null   # flew past it
+			elif angle > 0.0001:
+				velocity = velocity.slerp(want.normalized() * velocity.length(), minf(turn_rate * dt / angle, 1.0))
 	var from := global_position
 	var to := from + velocity * dt
 	var q := PhysicsRayQueryParameters3D.create(from, to, world_mask, exclude)

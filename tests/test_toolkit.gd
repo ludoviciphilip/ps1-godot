@@ -43,6 +43,8 @@ func _ready() -> void:
 	_test_arms()
 	_test_blade_lift()
 	await _test_cmd_item()
+	_test_spellbook()
+	await _test_homing()
 	_test_fx()
 	_test_shield()
 	_test_navigation()
@@ -2426,3 +2428,62 @@ func _test_cmd_item() -> void:
 	await herbs.run(null)
 	check(inv.count("t_herb") == 1, "item command: negative amounts take away")
 	PS1Inventory.main = old
+
+func _test_spellbook() -> void:
+	print("PS1Spellbook")
+	var b := PS1Spellbook.new()
+	b.register(PS1Spell.make("a", "A", {cost = 40.0, release = 0.3, duration = 0.6}))
+	b.register(PS1Spell.make("b", "B", {cost = 10.0, release = 0.1, duration = 0.2, cooldown = 1.0}))
+	check(not b.begin() and b.selected() == null, "spells: nothing known, nothing cast")
+	check(b.learn("a") and not b.learn("a") and not b.learn("zzz"), "spells: learned once, unknown refused")
+	check(b.begin() and not b.begin() and b.focus == 100.0, "spells: casting costs nothing before the release")
+	b.tick(0.2)
+	b.cancel()
+	check(b.focus == 100.0 and not b.is_casting(), "spells: an interrupted cast is free")
+	b.begin()
+	var early := b.tick(0.2)
+	var now := b.tick(0.2)
+	check(not early and now and b.focus == 60.0, "spells: goes off once, at its time, and is paid")
+	check(not b.tick(0.1) and b.is_casting(), "spells: still recovering after the release")
+	b.tick(0.2)
+	check(not b.is_casting(), "spells: free at the end")
+	b.focus = 30.0
+	check(not b.begin(), "spells: too little focus")
+	b.gain(500.0)
+	check(b.focus == 100.0, "spells: focus stops at the maximum")
+	b.learn("b")
+	check(b.cycle().id == "b" and b.cycle().id == "a" and b.cycle(-1).id == "b", "spells: cycling wraps around")
+	b.begin()
+	b.tick(0.15)
+	b.tick(0.15)
+	check(not b.can_cast(), "spells: cooldown blocks it")
+	b.tick(1.0)
+	check(b.can_cast(), "spells: and then lets go")
+	var c := PS1Spellbook.new()
+	c.register(b.spells["a"])
+	c.register(b.spells["b"])
+	c.from_dict(JSON.parse_string(JSON.stringify(b.to_dict())))
+	check(c.known == b.known and c.selected().id == "b" and c.focus == b.focus, "spells: survives a JSON save")
+
+func _test_homing() -> void:
+	print("PS1Projectile homing")
+	var foe := Node3D.new()
+	add_child(foe)
+	foe.global_position = Vector3(503, 0, -9)
+	var closest := [99.0, 99.0]
+	for i in 2:
+		var p := PS1Projectile.bolt()
+		add_child(p)
+		p.lifetime = 1.5
+		p.target = foe
+		p.turn_rate = 4.0 * i
+		p.launch(Vector3(500, 1.1, 0), Vector3(500, 1.1, -9))
+		for k in 60:
+			await get_tree().physics_frame
+			if not is_instance_valid(p) or p.is_queued_for_deletion():
+				break
+			closest[i] = minf(closest[i], p.global_position.distance_to(foe.global_position + Vector3(0, 1.1, 0)))
+		if is_instance_valid(p):
+			p.free()
+	check(closest[0] > 1.5 and closest[1] < 0.4, "homing: bends to the target (%.2f m, %.2f m without)" % [closest[1], closest[0]])
+	foe.free()

@@ -84,6 +84,7 @@ static func release_statics() -> void:
 	PS1Convert._cache.clear()
 	PS1Particles._sheets.clear()
 	PS1Inventory.main = null
+	PS1Spellbook.main = null
 
 ## Creates a ready-to-use PS1 material (shortcut; see make() for every option).
 func material(tex: Texture2D, color := Color.WHITE, uv_scale := Vector2.ONE,
