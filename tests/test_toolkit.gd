@@ -46,6 +46,9 @@ func _ready() -> void:
 	_test_spellbook()
 	_test_equipment_mods()
 	_test_loot()
+	await _test_npc()
+	await _test_credits()
+	await _test_choice_guard()
 	await _test_homing()
 	_test_fx()
 	_test_shield()
@@ -2528,3 +2531,76 @@ func _test_loot() -> void:
 			amounts[r.x] = true
 	check(absf(hits / 2000.0 - 0.25) < 0.04 and amounts.keys().size() == 2, "loot: chance and amounts (%.3f)" % (hits / 2000.0))
 	check(PS1Loot.roll({"x": 0.5}, 2.0, rng).has("x"), "loot: luck multiplies the chance")
+
+func _test_npc() -> void:
+	print("PS1NPC")
+	var who := Node3D.new()
+	who.add_to_group("player")
+	add_child(who)
+	who.global_position = Vector3(800, 0, -1.5)
+	var n := PS1NPC.new()
+	n.name = "Npc"
+	n.body = Node3D.new()
+	n.position = Vector3(800, 0, 0)
+	var flag := PS1CmdSetVar.new()
+	flag.variable = "npc_gift"
+	n.stages = [{lines = ["a", "b"], again = ["c"], commands = [flag]}, {when = ["npc_story", 2], lines = ["d"]}]
+	add_child(n)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(n.current_stage() == 0 and n.event.can_interact(who), "npc: first stage, within reach")
+	var branch: PS1CmdIf = n.event.pages[0].commands[0]
+	check(branch.else_commands.size() == 4 and branch.then_commands.size() == 1, "npc: lines + gift once, then the short line")
+	PS1Events.set_var("npc_story", 1)
+	check(n.current_stage() == 0, "npc: the story hasn't got there yet")
+	PS1Events.set_var("npc_story", 3)
+	check(n.current_stage() == 1, "npc: later stage speaks once its variable is reached")
+	check((n.event.pages[1].commands[0] as PS1CmdIf).then_commands.size() == 1, "npc: without `again`, repeats the last line")
+	who.global_position = Vector3(802, 0, 0)
+	for i in 90:
+		n._process(1.0 / 60.0)
+	check(absf(angle_difference(n.body.rotation.y, -PI / 2.0)) < 0.05, "npc: turns to the player")
+	who.global_position = Vector3(830, 0, 0)
+	for i in 90:
+		n._process(1.0 / 60.0)
+	check(absf(n.body.rotation.y) < 0.05, "npc: and back when the player leaves")
+	PS1Events.vars.erase("npc_story")
+	n.free()
+	who.free()
+
+func _test_credits() -> void:
+	print("PS1Credits")
+	var c := PS1Credits.roll(["# TITLE", "", "## Role", "Someone"], self)
+	c.fade = 0.05
+	c.speed = 4000.0
+	var done := [false]
+	c.finished.connect(func(): done[0] = true)
+	check(c._root.get_child_count() == 3 and c._height > 0.0, "credits: one label per line, gaps apart")
+	for i in 400:
+		await get_tree().create_timer(0.01).timeout
+		if done[0]:
+			break
+	check(done[0], "credits: ends on its own")
+
+func _test_choice_guard() -> void:
+	print("PS1DialogBox choice guard")
+	var d := PS1DialogBox.new()
+	add_child(d)
+	var got := [-2]
+	var ask := func(): got[0] = await d.choose("?", ["a", "b"])
+	ask.call()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Input.action_press("ui_accept")
+	for i in 3:
+		await get_tree().process_frame
+	Input.action_release("ui_accept")
+	check(got[0] == -2 and d.is_open(), "choice: a press right after it opens is ignored")
+	await get_tree().create_timer(PS1DialogBox.choice_guard + 0.1).timeout
+	await get_tree().process_frame
+	Input.action_press("ui_accept")
+	for i in 3:
+		await get_tree().process_frame
+	Input.action_release("ui_accept")
+	check(got[0] == 0 and not d.is_open(), "choice: and accepted a moment later")
+	d.free()

@@ -10,6 +10,9 @@
 - PS1Projectile: homing (`target`, `turn_rate`) and `bolt()`, a glowing magic shard.
 - PS1Inventory: `slot_counts` (two rings), `multiplier()` and `bonus()` over everything equipped.
 - PS1Loot: drop tables by chance.
+- PS1NPC: a character that turns to the player, with lines that follow the story.
+- PS1DialogBox: choices ignore the buttons for `choice_guard` seconds after opening.
+- PS1Credits: scrolling credits, speed up or skip.
 - PS1Arms: low-poly greatsword and dagger in metres, and `hold()` to put them in a hand of any scale.
 
 ## 1.18.0

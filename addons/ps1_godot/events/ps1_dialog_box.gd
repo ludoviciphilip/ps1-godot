@@ -15,6 +15,10 @@ static var blip_sound = null
 static var move_sound = null
 static var confirm_sound = null
 
+## Seconds a list of choices ignores the buttons after it opens: somebody hurrying through the
+## text must not pick an answer they never read.
+static var choice_guard := 0.4
+
 @export var font_size := 8
 @export var chars_per_second := 45.0
 @export var box_color := Color(0.03, 0.03, 0.05, 0.88)
@@ -34,6 +38,7 @@ var _sel := 0
 var _mode := ""          # "" | "text" | "choice"
 var _cancel := -1
 var _frames_open := 0
+var _time_open := 0.0
 
 func _ready() -> void:
 	layer = 50
@@ -97,6 +102,7 @@ func choose(question: String, options: PackedStringArray, cancel_index := -1) ->
 	_cancel = cancel_index
 	_name.visible = false
 	_question = question
+	_time_open = 0.0
 	_draw_choice()
 	_label.visible_ratio = 1.0
 	_panel.visible = true
@@ -129,6 +135,7 @@ func _process(dt: float) -> void:
 	if _mode == "":
 		return
 	_frames_open += 1
+	_time_open += dt
 	if _frames_open < 2:   # the button that started the event must not skip the text
 		return
 	if _mode == "text":
@@ -145,7 +152,7 @@ func _process(dt: float) -> void:
 			if _pressed(accept_actions) or _pressed(cancel_actions):
 				if confirm_sound != null: PS1Audio.play(confirm_sound)
 				_advance.emit()
-	else:
+	elif _time_open >= choice_guard:
 		if _pressed(up_actions):
 			_sel = posmod(_sel - 1, _options.size()); _draw_choice()
 			if move_sound != null: PS1Audio.play(move_sound)
