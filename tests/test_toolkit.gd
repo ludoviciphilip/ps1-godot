@@ -39,6 +39,8 @@ func _ready() -> void:
 	_test_sequence()
 	_test_inventory()
 	await _test_parry()
+	_test_stance()
+	_test_arms()
 	_test_fx()
 	_test_shield()
 	_test_navigation()
@@ -2337,3 +2339,43 @@ func _test_parry() -> void:
 	check(not PS1Parry.is_behind(me, foe), "backstab: too far")
 	me.free()
 	foe.free()
+
+func _test_stance() -> void:
+	print("PS1Stance")
+	var st := PS1Stance.new(100.0, 1.0, 50.0)
+	var breaks := [0]
+	st.broken.connect(func(): breaks[0] += 1)
+	check(not st.hit(60.0) and is_equal_approx(st.ratio(), 0.6), "stance: hits add up")
+	st.tick(0.9)
+	check(is_equal_approx(st.value, 60.0), "stance: holds during the delay")
+	st.tick(0.2)
+	check(st.value < 60.0, "stance: empties after the delay")
+	st.hit(1.0)
+	var before := st.value
+	st.tick(0.5)
+	check(is_equal_approx(st.value, before), "stance: a new hit restarts the delay")
+	check(st.hit(80.0) and breaks[0] == 1 and st.value == 0.0, "stance: breaks once and restarts empty")
+	st.locked = true
+	check(not st.hit(500.0) and st.value == 0.0 and breaks[0] == 1, "stance: locked ignores hits")
+	st.reset()
+	check(not st.locked and not st.hit(0.0), "stance: reset unlocks, zero does nothing")
+
+func _test_arms() -> void:
+	print("PS1Arms")
+	var great := PS1Arms.new()
+	great.greatsword()
+	var knife := PS1Arms.new()
+	knife.dagger()
+	check(_tris(great) <= 260 and _tris(knife) <= 160, "arms: PS1 budget (%d and %d triangles)" % [_tris(great), _tris(knife)])
+	var big := great.mesh().get_aabb()
+	var small := knife.mesh().get_aabb()
+	check(big.size.y > small.size.y * 3.0 and absf(big.end.y - great.edge_tip.y) < 0.01 and absf(small.end.y - knife.edge_tip.y) < 0.01,
+		"arms: edge_tip is the real tip")
+	check(big.position.y < 0.0 and great.edge_base.y > 0.0, "arms: the grip is at the origin")
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.scale = Vector3.ONE * 0.01
+	var w := PS1Arms.hold(holder, knife.build(PS1Arms.materials(), false), Vector3(5, 0, 0), Basis(Vector3.RIGHT, 0.5))
+	check(w.global_basis.get_scale().is_equal_approx(Vector3.ONE), "arms: held at real size on a scaled skeleton")
+	check(w.global_position.is_equal_approx(Vector3(0.05, 0, 0)), "arms: grip position in the holder's units")
+	holder.free()
